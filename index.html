@@ -122,23 +122,43 @@ select{width:100%;font-size:15px;padding:10px;border-radius:10px;border:1px soli
 #mapbar a,#mapbar button{background:#1f3d63;color:#fff;border:1px solid #35557f;border-radius:8px;padding:9px 10px;font-size:12px;text-decoration:none;white-space:nowrap;min-height:38px;display:inline-flex;align-items:center}
 #mapwrap{flex:1 1 auto;min-height:0;background:#fff}
 #mapwrap iframe{width:100%;height:100%;border:0;display:block}
+
+/* v2.1 compact header & map helpers */
+#hdr{padding:4px 8px 6px}
+#row1{gap:5px}
+#clock{font-size:20px;flex:0 0 auto}
+#clock small{font-size:9.5px;margin-left:2px}
+#row1 .pill{flex:1 1 0;padding:2px 6px;border-radius:8px;min-width:0}
+#row1 .pill span{font-size:9.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#row1 .pill b{font-size:13.5px}
+#modes{margin-left:0;flex:0 0 auto;gap:3px}
+.mbtn{padding:6px 7px;font-size:12px;min-height:34px}
+#banner{margin-top:5px;padding:5px 8px;cursor:pointer}
+#banner .l1{font-size:13px}
+#app.half #banner:not(.open) .l1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#app.half #banner:not(.open) .l2{display:none}
+#banner button{min-height:34px;padding:6px 8px}
+#tabs button{padding:8px 4px;font-size:13.5px}
+.kw{font-size:12px;color:#25476f;background:#eef3fa;border-radius:8px;padding:6px 8px;margin-top:6px;line-height:1.45;display:flex;gap:6px;align-items:center}
+.kw .kt{flex:1;min-width:0}
+.kw code{font-family:inherit;font-weight:700;color:#0f2744}
+.kw button{flex:0 0 auto;font-size:12px;padding:6px 8px;min-height:36px}
+.cbtn.map{background:#0f62c9;color:#fff}
+.steps{font-size:12.5px;line-height:1.6;color:#33414f;margin:6px 0 0;padding-left:20px}
+#mapbar .tt{white-space:nowrap;overflow:hidden}
+#mapnow{font-size:11px;opacity:.85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+#bfBtn.on{background:#ffd23f;color:#3a2c00;border-color:#ffd23f}
 </style>
 </head>
 <body>
 <div id="app" class="half">
  <section id="top">
   <div id="hdr">
-   <div class="row">
+   <div class="row" id="row1">
     <div id="clock">--:--<small>JST</small></div>
-    <div id="modes">
-     <button class="mbtn" data-mode="compact">收合精簡列</button>
-     <button class="mbtn" data-mode="half">上下各半</button>
-     <button class="mbtn" data-mode="full">展開清單</button>
-    </div>
-   </div>
-   <div id="pills">
     <div class="pill" id="p1"><span>13:50 取行李</span><b>--</b></div>
     <div class="pill" id="p2"><span>14:44 はやぶさ29号</span><b>--</b></div>
+    <div id="modes"><button class="mbtn" data-mode="compact" title="收合精簡列">收合</button><button class="mbtn" data-mode="half" title="上下各半">各半</button><button class="mbtn" data-mode="full" title="展開清單">展開</button></div>
    </div>
    <div id="banner"><div class="bt"><div class="l1">計算中…</div><div class="l2"></div></div></div>
    <div id="mini"><div class="t" id="miniT"></div><button class="cbtn ghost" id="miniC">複製</button><button class="cbtn good" id="miniD">完成</button></div>
@@ -176,9 +196,10 @@ select{width:100%;font-size:15px;padding:10px;border-radius:10px;border:1px soli
  </section>
  <section id="bottom">
   <div id="mapbar">
-   <div class="tt"><b>官方 ステーションナビ</b><br><span style="opacity:.75">可直接貼上店名搜路線</span></div>
+   <div class="tt"><b>官方 ステーションナビ</b><span id="mapnow">按「🗺 畫路線」自動帶入出發地＋目的地</span></div>
+   <button id="bfBtn" data-act="bf">♿ 電梯路線</button>
    <button id="reload">重新載入</button>
-   <a href="https://tokyo-stguide.cloudrail.jp/web/Sta.Navi-TYO/v0300/" target="_blank" rel="noopener">另開全螢幕</a>
+   <a id="fullA" href="https://tokyo-stguide.cloudrail.jp/web/Sta.Navi-TYO/v0300/" target="_blank" rel="noopener">全螢幕</a>
   </div>
   <div id="mapwrap"><iframe id="map" src="https://tokyo-stguide.cloudrail.jp/web/Sta.Navi-TYO/v0300/" title="ステーションナビ" allow="geolocation; clipboard-write" referrerpolicy="no-referrer-when-downgrade"></iframe></div>
  </section>
@@ -209,60 +230,110 @@ var BASE={
 };
 var DEF_ORDER=["s1","s2a","s2b","s3","s4","s5","s5b","s6","s7","s8"];
 var BONUS_IDS=["b1","b2","b3"];
+/* ===== ステーションナビ 實測 POI（關鍵字皆已在官方搜尋實測有結果；sym/pt 用於直接帶入路線） ===== */
+var POI={"P_locker":{"kw":"ロッカー 東京駅一番街","sym":"locker_041","fl":"B1","pt":[15558905,4256847.57],"nm":"ロッカー 八重洲地下中央口東京駅一番街"},"P_counter":{"kw":"お荷物サービスカウンター","sym":"locker_056","fl":"F1","pt":[15558845.2,4256554.83],"nm":"東京駅お荷物サービスカウンター（B1）"},"P_giftpal":{"kw":"東京ギフトパレット","sym":"1039_7067","fl":"F1","pt":[15558951.67,4256953.16],"nm":"東京ギフトパレット"},"P_daimaru":{"kw":"大丸","sym":"1039_0298","fl":"F1","pt":[15559019.99,4256929.56],"nm":"大丸東京店（B1～13階）"},"P_hanamaru":{"kw":"根室花まる","sym":"1039_1124","fl":"B1","pt":[15558999.53,4256551.05],"nm":"立食い寿司 根室花まる"},"P_nozomi":{"kw":"のぞみ広場","sym":"1039_7026","fl":"B1","pt":[15558902.61,4256824.98],"nm":"東京駅一番街B1（のぞみ広場）"},"P_sushiyoko":{"kw":"すし横","sym":"1039_0885","fl":"B1","pt":[15559064.16,4256877.53],"nm":"立鮨 すし横"},"P_charst":{"kw":"東京キャラクターストリート","sym":"1039_7027","fl":"B1","pt":[15558974.13,4256954.43],"nm":"東京キャラクターストリート"},"P_okashi":{"kw":"東京おかしランド","sym":"1039_7029","fl":"B1","pt":[15558924.2,4256820.09],"nm":"東京おかしランド"},"P_sanzen":{"kw":"菓匠三全","sym":"1039_0600","fl":"F1","pt":[15558748.79,4256884.33],"nm":"菓匠三全"},"P_g_mnS":{"kw":"改札 JR東京駅 丸の内南口","sym":"gt_1f_010","fl":"F1","pt":[15558666.79,4256743.74],"nm":"改札 JR東京駅 丸の内南口"},"P_tohoku":{"kw":"東北新幹線 改札口","sym":"gt_1f_017","fl":"F1","pt":[15558795.28,4256784.33],"nm":"改札 JR東京駅 南のりかえ口（新幹線） 1"},"P_kitte":{"kw":"KITTE丸の内","sym":"atm_0253","fl":"F1","pt":[15558528.7,4256696.74],"nm":"KITTE丸の内 1F 東京中央郵便局"},"P_ginnosuzu":{"kw":"銀の鈴広場","sym":"1039_7070","fl":"B1","pt":[15558833.49,4256839.52],"nm":"銀の鈴広場"},"P_g_yB1":{"kw":"改札 JR東京駅 八重洲地下中央口","sym":"gt_b1_001","fl":"B1","pt":[15558887.34,4256832.85],"nm":"改札 JR東京駅 八重洲地下中央口"},"P_ramen":{"kw":"東京ラーメンストリート","sym":"1039_7028","fl":"B1","pt":[15558897.71,4256707.68],"nm":"東京ラーメンストリート"},"P_ichiban1F":{"kw":"東京駅一番街1F","sym":"1039_7074","fl":"F1","pt":[15559002.03,4257058.48],"nm":"東京駅一番街1F（日本橋口方面）"},"P_yaechika":{"kw":"ヤエチカ（メイン・アベニュー）","sym":"1039_0970","fl":"B1","pt":[15559020.21,4256773.28],"nm":"ヤエチカ（メイン・アベニュー）"},"P_gtnB1":{"kw":"グラントウキョウノースタワー","sym":"1039_7142","fl":"B1","pt":[15559039.91,4256897.77],"nm":"STATION BOOTHグラントウキョウノースタワー B1F"},"P_g_yN":{"kw":"改札 JR東京駅 八重洲北口","sym":"gt_1f_001","fl":"F1","pt":[15558902.45,4256931.4],"nm":"改札 JR東京駅 八重洲北口"},"P_g_yC":{"kw":"改札 JR東京駅 八重洲中央口","sym":"gt_1f_003","fl":"F1","pt":[15558878.62,4256807.86],"nm":"改札 JR東京駅 八重洲中央口"},"P_g_yS":{"kw":"改札 JR東京駅 八重洲南口","sym":"gt_1f_006","fl":"F1","pt":[15558861.88,4256684.06],"nm":"改札 JR東京駅 八重洲南口"},"P_g_nihon":{"kw":"改札 JR東京駅 日本橋口","sym":"gt_1f_011","fl":"F1","pt":[15558944.99,4257096.81],"nm":"改札 JR東京駅 日本橋口（新幹線） 1"},"P_gtn":{"kw":"グラントウキョウノースタワー","sym":"1039_7126","fl":"F1","pt":[15559006.93,4256882.89],"nm":"グラントウキョウノースタワー"},"P_gts":{"kw":"グラントウキョウサウスタワー","sym":"1039_7075","fl":"F1","pt":[15558848.69,4256513.58],"nm":"グラントウキョウサウスタワー"},"P_gcentral":{"kw":"グランスタ東京中央通路","sym":"1039_0527","fl":"F1","pt":[15558733.91,4256892.26],"nm":"NewDays グランスタ東京中央通路店"},"P_south":{"kw":"南通路","sym":"locker_017","fl":"F1","pt":[15558760,4256765.93],"nm":"ロッカー 改札内 丸の内南通路7･8番線階段付近"},"P_gnorth":{"kw":"グランスタ東京北通路","sym":"1039_0630","fl":"F1","pt":[15558770.57,4256981.86],"nm":"NewDaysグランスタ東京北通路店"},"P_kitajiyu":{"kw":"北自由通路","sym":"locker_009","fl":"F1","pt":[15558794.21,4257011.96],"nm":"ロッカー 丸の内北口・北自由通路"},"P_kitachika":{"kw":"北地下自由通路","sym":"locker_057","fl":"B1","pt":[15558849.88,4256993.44],"nm":"ロッカー 北地下自由通路階段付近"},"P_g_mnN":{"kw":"改札 JR東京駅 丸の内北口","sym":"gt_1f_008","fl":"F1","pt":[15558739.04,4256979.83],"nm":"改札 JR東京駅 丸の内北口"},"P_g_mnC":{"kw":"改札 JR東京駅 丸の内中央口","sym":"gt_1f_009","fl":"F1","pt":[15558708.8,4256884.07],"nm":"改札 JR東京駅 丸の内中央口（ICカード専用）"},"P_g_mnBS":{"kw":"改札 JR東京駅 丸の内地下南口","sym":"gt_b1_004","fl":"B1","pt":[15558586.28,4256846.55],"nm":"改札 JR東京駅 丸の内地下南口"},"P_g_mnBN":{"kw":"改札 JR東京駅 丸の内地下北口","sym":"gt_b1_002","fl":"B1","pt":[15558706.8,4256987.43],"nm":"改札 JR東京駅 丸の内地下北口"},"P_g_mnBC":{"kw":"改札 JR東京駅 丸の内地下中央口","sym":"gt_b1_003","fl":"B1","pt":[15558630.71,4256925.19],"nm":"改札 JR東京駅 丸の内地下中央口"},"P_dorin":{"kw":"動輪の広場","sym":"1039_7072","fl":"B1","pt":[15558551.83,4256826.27],"nm":"動輪の広場"},"P_oazo":{"kw":"丸の内オアゾ","sym":"1039_7013","fl":"F1","pt":[15558769.68,4257186.2],"nm":"丸の内オアゾ、丸の内ホテル、○○広場（おおひろば）（丸の内北口ビル）"},"P_shinmaru":{"kw":"新丸ビル","sym":"1039_7009","fl":"F1","pt":[15558494.33,4257032.35],"nm":"新丸ビル"},"P_maru":{"kw":"丸ビル","sym":"1039_7004","fl":"F1","pt":[15558436.39,4256823.98],"nm":"丸ビル"}}
+;
+
+var MAPNOTE={
+ P_ramen:"結果選「東京ラーメンストリート」",
+ P_locker:"結果有 4 筆，選「B1改札外 ロッカー 八重洲地下中央口 東京駅一番街」；放滿時同層另一處是「ロッカー 東京駅一番街 東京おかしランド付近」",
+ P_counter:"官方名稱「東京駅お荷物サービスカウンター（B1）」：八重洲南口附近搭電梯到 B1",
+ P_giftpal:"PISTA & TOKYO 在 東京ギフトパレット 裡，官方地圖搜不到店名",
+ P_daimaru:"福砂屋 在 大丸東京店 1F，結果選「大丸東京店（B1～13階）」",
+ P_nozomi:"函太郎 在官方地圖搜不到，用旁邊的「東京駅一番街B1（のぞみ広場）」",
+ P_charst:"ちいかわらんど／ポケモン等店在 東京キャラクターストリート 一帶，官方地圖搜不到店名",
+ P_okashi:"Calbee+ 在 東京おかしランド 裡，結果選「東京おかしランド」（不是旁邊的置物櫃）",
+ P_g_mnS:"Captain Sweets Burger 不在官方資料庫；店在 丸の内南口 改札內側的南通路，導到這個改札附近再找",
+ P_tohoku:"結果選「改札 JR東京駅 南のりかえ口（新幹線） 1」（東北新幹線，從 JR 剪票口內進）",
+ P_kitte:"KITTEガーデン 搜不到，用「KITTE丸の内 1F 東京中央郵便局」，進 KITTE 搭電梯上 6F",
+ P_ginnosuzu:"PRESS BUTTER SAND 是期間限定店，官方地圖搜不到，用旁邊的「銀の鈴広場」（剪票口內 B1），結果選「銀の鈴広場」",
+ P_ichiban1F:"結果選「東京駅一番街1F（日本橋口方面）」",
+ P_gtnB1:"結果選「STATION BOOTHグラントウキョウノースタワー B1F」（大丸 B1 旁）",
+ P_gtn:"結果選「グラントウキョウノースタワー」",
+ P_gts:"結果較多，選「グラントウキョウサウスタワー」",
+ P_south:"結果選「ロッカー 改札内 丸の内南通路7･8番線階段付近」",
+ P_gcentral:"官方地圖沒有通道本身，用通道上的「NewDays グランスタ東京中央通路店」",
+ P_gnorth:"用通道上的「NewDaysグランスタ東京北通路店」",
+ P_kitajiyu:"結果選「ロッカー 丸の内北口・北自由通路」",
+ P_kitachika:"結果選「ロッカー 北地下自由通路階段付近」",
+ P_g_mnC:"官方地圖這個改札寫「（ICカード専用）」",
+ P_oazo:"官方名稱「丸の内オアゾ、丸の内ホテル…（丸の内北口ビル）」",
+ P_shinmaru:"結果選「新丸ビル」",
+ P_maru:"結果較多，選「丸ビル」"
+};
+var NAVI="https://tokyo-stguide.cloudrail.jp/web/Sta.Navi-TYO/v0300/";
+function naviLink(a,b){var s=POI[a],g=POI[b];return NAVI+"?startPoint="+s.pt.join(",")+"&startFloor="+s.fl+"&startSymbol="+s.sym+"&goalPoint="+g.pt.join(",")+"&goalFloor="+g.fl+"&goalSymbol="+g.sym+(S.bf?"&isBarrierfreeRoute=true":"")}
+function showRoute(a,b){
+ if(!POI[a]||!POI[b])return;
+ ui.lastRoute=[a,b];
+ if(a===b){$("#mapnow").textContent="你已經在目的地附近（"+POI[b].nm+"）";return}
+ var u=naviLink(a,b);$("#map").src=u;$("#fullA").href=u;
+ $("#mapnow").textContent=POI[a].nm+" → "+POI[b].nm+(S.bf?"（電梯路線）":"");
+ if(S.mode!=="half")setMode("half");
+}
+function startPoi(){
+ if(S.sel&&S.selAt&&Date.now()-S.selAt<30*60000){var l=LM.filter(function(x){return x.n===S.sel})[0];if(l)return{p:l.p,label:l.n}}
+ var best=null,bt=0;for(var id in S.done){var t=S.done[id];if(t&&t!==true&&t>bt&&BASE[id]){bt=t;best=id}}
+ if(best){var r=resolve(best);return{p:r.poi,label:r.sn||r.name}}
+ return{p:"P_g_yC",label:"八重洲中央口"};
+}
+function kwLine(label,pk){var p=POI[pk];if(!p)return "";var n=MAPNOTE[pk];
+ return "<div class='kw'><div class='kt'>"+label+"：<code>"+esc(p.kw)+"</code>"+(n?"<br><span class='small'>"+esc(n)+"</span>":"")+"</div><button class='cbtn ghost' data-copy=\""+esc(p.kw)+"\">複製</button></div>";}
+
 
 function lockerInfo(){
- if(S.locker==="counter")return{name:"東京駅お荷物サービスカウンター",copy:"東京駅お荷物サービスカウンター",floor:"1F",hours:"09:30–20:00",open:"09:30",z:{side:"Y",level:"1F",gate:"out"},place:"1F 八重洲南口外 東京駅お荷物サービスカウンター"};
- return{name:"東京駅一番街 B1F コインロッカー",copy:"東京駅一番街 コインロッカー",floor:"B1F",hours:"置物櫃全天（以站內公告為準）",open:"00:00",z:{side:"Y",level:"B1",gate:"out"},place:"B1F 東京駅一番街 コインロッカー"};
+ if(S.locker==="counter")return{name:"東京駅お荷物サービスカウンター",poi:"P_counter",copy:"",floor:"B1F（八重洲南口旁搭電梯）",hours:"09:30–20:00",open:"09:30",z:{side:"Y",level:"1F",gate:"out"},place:"八重洲南口附近的 東京駅お荷物サービスカウンター（搭電梯到 B1）"};
+ return{name:"東京駅一番街 B1F コインロッカー",poi:"P_locker",copy:"",floor:"B1F",hours:"置物櫃全天（以站內公告為準）",open:"00:00",z:{side:"Y",level:"B1",gate:"out"},place:"B1F 東京駅一番街 コインロッカー"};
 }
 var LUNCH={
- hanamaru:{sn:"根室花まる",name:"立食い寿司 根室花まる 東京ミッドタウン八重洲店",copy:"立食い寿司 根室花まる 東京ミッドタウン八重洲店",hours:"10:00–21:00",open:"10:00",
+ hanamaru:{sn:"根室花まる",poi:"P_hanamaru",name:"立食い寿司 根室花まる 東京ミッドタウン八重洲店",copy:"立食い寿司 根室花まる 東京ミッドタウン八重洲店",hours:"10:00–21:00",open:"10:00",
   tip:"東京ミッドタウン八重洲 B1F，從 ヤエチカ 地下直通。避開中午排隊；桌上寫 ご注文票 點餐。",how:"下到 B1F 走 ヤエチカ（八重洲地下街）往 東京ミッドタウン八重洲 方向，地下直通，不用上地面。"},
- hakotaro:{sn:"函太郎",name:"立喰寿司 函太郎 東京駅一番街店",copy:"立喰寿司 函太郎 東京駅一番街店",hours:"10:00–22:00",open:"10:00",
-  tip:"東京駅一番街 B1F，跟 ちいかわらんど 同一層；用平板點餐，不用等店員。",how:"在 B1F 東京駅一番街（東京キャラクターストリート 同層）找「函太郎」，用桌上平板點餐。"},
- sushiyoko:{sn:"すし横",name:"立鮨 すし横 ヤエチカ店",copy:"立鮨 すし横 ヤエチカ店",hours:"週六 11:00–21:30",open:"11:00",
+ hakotaro:{sn:"函太郎",poi:"P_nozomi",name:"立喰寿司 函太郎 東京駅一番街店",copy:"立喰寿司 函太郎 東京駅一番街店",hours:"10:00–22:00",open:"10:00",
+  tip:"東京駅一番街 B1F「のぞみ広場」旁，跟 ちいかわらんど 同一層；用平板點餐，不用等店員。",how:"在 B1F 八重洲地下中央口外的「東京駅一番街B1（のぞみ広場）」旁找「函太郎」，用桌上平板點餐。"},
+ sushiyoko:{sn:"すし横",poi:"P_sushiyoko",name:"立鮨 すし横 ヤエチカ店",copy:"立鮨 すし横 ヤエチカ店",hours:"週六 11:00–21:30",open:"11:00",
   tip:"八重洲地下街（ヤエチカ）北 1 號，週六 11:00 才開門，太早到要等。",how:"走 ヤエチカ（八重洲地下街）到「北 1 號」，找 すし横。"}
 };
 var DET={
- s1:function(){var l=lockerInfo(),c=S.locker==="counter";return{sn:c?"東京駅お荷物サービスカウンター":"コインロッカー",name:l.name,copy:l.copy,floor:l.floor,gate:"out",hours:l.hours,open:l.open,z:l.z,sw:c?"已改用櫃台":"",
-  tip:c?"1F 八重洲南口外的有人櫃台，M ¥1,000／件。收好寄物證，記得拍照。"
+ s1:function(){var l=lockerInfo(),c=S.locker==="counter";return{sn:c?"東京駅お荷物サービスカウンター":"コインロッカー",name:l.name,poi:l.poi,copy:l.copy,floor:l.floor,gate:"out",hours:l.hours,open:l.open,z:l.z,sw:c?"已改用櫃台":"",
+  tip:c?"八重洲南口附近搭電梯到 B1 的有人櫃台（官方地圖標示 B1 剪票口外），M ¥1,000／件。收好寄物證，記得拍照。"
         :"八重洲側剪票口外，B1F 東京駅一番街的置物櫃區（找黃色「コインロッカー」指標）。放完拍照＋把櫃號寫進下方「置物櫃備忘」。若全滿，用上方「現場遇到狀況？」切換成櫃台。",
-  how:c?"到 1F 八重洲南口外，找「東京駅お荷物サービスカウンター」（09:30–20:00）。":"從八重洲地下中央口外往 東京駅一番街 方向，B1F 剪票口外就有置物櫃區。"}},
- s2a:function(){return{sn:"PISTA & TOKYO",name:"PISTA & TOKYO 東京ギフトパレット店",copy:"PISTA & TOKYO 東京ギフトパレット店",floor:"1F",gate:"out",hours:"週六 09:00–20:30",open:"09:00",z:{side:"Y",level:"1F",gate:"out"},
+  how:c?"到 1F 八重洲南口附近，搭電梯下 B1，找「東京駅お荷物サービスカウンター」（09:30–20:00）。":"從八重洲地下中央口外往 東京駅一番街 方向，B1F 剪票口外就有置物櫃區。"}},
+ s2a:function(){return{sn:"PISTA & TOKYO",name:"PISTA & TOKYO 東京ギフトパレット店",poi:"P_giftpal",copy:"",floor:"1F",gate:"out",hours:"週六 09:00–20:30",open:"09:00",z:{side:"Y",level:"1F",gate:"out"},
   tip:"1F 八重洲北口外。先搶冷藏限定 ピスタージュ，可加購保冷劑。",
   note:"狀況 D：若冷藏 ピスタージュ 售完，可改買常溫 ピスタチオサンド，免保冷。",extraCopy:"ピスタチオサンド",
   how:"到 1F 八重洲北口外，東京ギフトパレット 就在北口出來的位置，大丸東京店 在它正對面。"}},
- s2b:function(){return{sn:"福砂屋",name:"福砂屋 大丸東京店",copy:"福砂屋 大丸東京店",floor:"1F",gate:"out",hours:"10:00–20:00",open:"10:00",z:{side:"Y",level:"1F",gate:"out"},
+ s2b:function(){return{sn:"福砂屋",name:"福砂屋 大丸東京店",poi:"P_daimaru",copy:"",floor:"1F",gate:"out",hours:"10:00–20:00",open:"10:00",z:{side:"Y",level:"1F",gate:"out"},
   tip:"大丸東京店 1F，就在 PISTA & TOKYO 正對面。10:00 才開。",how:"從 東京ギフトパレット 走到正對面的 大丸東京店 1F，找「福砂屋」的 カステラ 櫃位。"}},
- s3:function(){var L=LUNCH[S.lunch]||LUNCH.hanamaru;return{sn:L.sn,name:L.name,copy:L.copy,floor:"B1F",gate:"out",hours:L.hours,open:L.open,z:{side:"Y",level:"B1",gate:"out"},tip:L.tip,how:L.how,sw:S.lunch==="hanamaru"?"":"已改備案"}},
- s4:function(){return{sn:"ちいかわらんど",name:"ちいかわらんど TOKYO Station",copy:"ちいかわらんど TOKYO Station",floor:"B1F",gate:"out",hours:"10:00–20:30（自由入場）",open:"10:00",z:{side:"Y",level:"B1",gate:"out"},
+ s3:function(){var L=LUNCH[S.lunch]||LUNCH.hanamaru;return{sn:L.sn,name:L.name,poi:L.poi,copy:L.copy,floor:"B1F",gate:"out",hours:L.hours,open:L.open,z:{side:"Y",level:"B1",gate:"out"},tip:L.tip,how:L.how,sw:S.lunch==="hanamaru"?"":"已改備案"}},
+ s4:function(){return{sn:"ちいかわらんど",name:"ちいかわらんど TOKYO Station",poi:"P_charst",copy:"",floor:"B1F",gate:"out",hours:"10:00–20:30（自由入場）",open:"10:00",z:{side:"Y",level:"B1",gate:"out"},
   tip:"東京駅一番街 B1F 東京キャラクターストリート C21。",how:"在 B1F 東京駅一番街 找「東京キャラクターストリート」，ちいかわらんど 是 C21。"}},
- s5:function(){return{sn:"Calbee+",name:"Calbee+（カルビープラス）東京駅店",copy:"カルビープラス 東京駅店",floor:"B1F",gate:"out",hours:"09:00–21:00",open:"09:00",z:{side:"Y",level:"B1",gate:"out"},
+ s5:function(){return{sn:"Calbee+",name:"Calbee+（カルビープラス）東京駅店",poi:"P_okashi",copy:"",floor:"B1F",gate:"out",hours:"09:00–21:00",open:"09:00",z:{side:"Y",level:"B1",gate:"out"},
   tip:"東京駅一番街 B1F 東京おかしランド，八重洲地下中央改札正對面。買 東京ムーンポテト シーソルト＆バター味 6 袋入 ¥1,188 含稅。",how:"在 B1F 面對 八重洲地下中央改札，Calbee+ 就在改札正對面的 東京おかしランド。"}},
  s5b:function(){var l=lockerInfo(),no=(S.lkNo||"").trim(),gt=(S.lkGate||"").trim();
   var memo=(no||gt)?"（備忘："+(no?"櫃號／寄物證 "+no:"")+(no&&gt?"，":"")+gt+"）":"";
-  return{sn:"取行李 → 進 JR 剪票口",name:"取行李 → 進 JR 1F 剪票口",copy:l.copy,floor:l.floor,gate:"out",gateTxt:"剪票口外 → 進 JR 剪票口",hours:l.hours,open:"00:00",z:l.z,warn:true,
+  return{sn:"取行李 → 進 JR 剪票口",name:"取行李 → 進 JR 1F 剪票口",poi:l.poi,copy:l.copy,floor:l.floor,gate:"out",gateTxt:"剪票口外 → 進 JR 剪票口",hours:l.hours,open:"00:00",z:l.z,warn:true,
   tip:"先到 "+l.place+" 取行李"+memo+"，確認剪票口外的東西都買完，再進 JR 剪票口（只進一次）。這一步最晚 13:50 前要開始。",
   how:"回到 "+l.place+" 取行李，取完直接往 JR 改札走，不要再繞去別家。"}},
- s6:function(){return{sn:"菓匠三全",name:"菓匠三全 グランスタ東京店",copy:"菓匠三全 グランスタ東京店",floor:"1F",gate:"in",hours:"08:00–22:00",open:"08:00",z:{side:"X",level:"1F",gate:"in"},
+ s6:function(){return{sn:"菓匠三全",name:"菓匠三全 グランスタ東京店",poi:"P_sanzen",copy:"",floor:"1F",gate:"in",hours:"08:00–22:00",open:"08:00",z:{side:"X",level:"1F",gate:"in"},
   tip:"JR 剪票口內 1F GRANSTA TOKYO 中央通路。買白色限定 萩の調 煌。",how:"進 JR 改札後到 1F GRANSTA TOKYO 中央通路，找「菓匠三全」。"}},
- s7:function(){return{sn:"Captain Sweets Burger",name:"Captain Sweets Burger 東京駅南通路店",copy:"Captain Sweets Burger 東京駅南通路店",floor:"1F",gate:"in",hours:"07:00–22:00",open:"07:00",z:{side:"X",level:"1F",gate:"in"},
-  tip:"JR 剪票口內 1F GRANSTA TOKYO 南通路。",how:"同在改札內，從 中央通路 往 南通路 走。"}},
- s8:function(){return{sn:"新幹線進月台",name:"東北新幹線 改札口（14:44 はやぶさ29号）",copy:"東北新幹線 改札口",floor:"改札內",gate:"in",hours:"14:44 發車，約 16:15 抵達仙台",open:"00:00",z:{side:"X",level:null,gate:"in"},
+ s7:function(){return{sn:"Captain Sweets Burger",name:"Captain Sweets Burger 東京駅南通路店",poi:"P_g_mnS",copy:"",floor:"1F",gate:"in",hours:"07:00–22:00",open:"07:00",z:{side:"X",level:"1F",gate:"in"},
+  tip:"JR 剪票口內 1F 南通路（丸の内南口 改札內側）。",how:"同在改札內，往 丸の内南口 方向的 南通路 走。"}},
+ s8:function(){return{sn:"新幹線進月台",name:"東北新幹線 改札口（14:44 はやぶさ29号）",poi:"P_tohoku",copy:"",floor:"改札內",gate:"in",hours:"14:44 發車，約 16:15 抵達仙台",open:"00:00",z:{side:"X",level:null,gate:"in"},
   tip:"往仙台。這一步的分鐘數是「走到月台、找到車廂」的時間，預估完成＝人到月台。",how:"跟著「新幹線／Shinkansen」指標走到 東北新幹線 乘換口，再看電子看板找 はやぶさ29号 月台。"}},
- b1:function(){return{sn:"KITTEガーデン",name:"KITTEガーデン（KITTE 丸の内 6F）",copy:"KITTE 丸の内",floor:"6F",gate:"out",hours:"週六 11:00–22:00",open:"11:00",z:{side:"M",level:"6F",gate:"out"},
+ b1:function(){return{sn:"KITTEガーデン",name:"KITTEガーデン（KITTE 丸の内 6F）",poi:"P_kitte",copy:"",floor:"6F",gate:"out",hours:"週六 11:00–22:00",open:"11:00",z:{side:"M",level:"6F",gate:"out"},
   tip:"KITTE 丸の内 6F 屋上庭園，免費看紅磚站體。在丸之內側，來回要走自由通路。",how:"KITTE 丸の内 在丸之內側，搭電梯到 6F 屋上庭園。"}},
- b2:function(){return{sn:"PRESS BUTTER SAND 銀の鈴店",name:"PRESS BUTTER SAND グランスタ東京 銀の鈴店",copy:"PRESS BUTTER SAND グランスタ東京 銀の鈴店",floor:"B1F",gate:"in",hours:"週六 08:00–22:00（期間限定店）",open:"08:00",z:{side:"X",level:"B1",gate:"in"},
+ b2:function(){return{sn:"PRESS BUTTER SAND 銀の鈴店",name:"PRESS BUTTER SAND グランスタ東京 銀の鈴店",poi:"P_ginnosuzu",copy:"",floor:"B1F",gate:"in",hours:"週六 08:00–22:00（期間限定店）",open:"08:00",z:{side:"X",level:"B1",gate:"in"},
   tip:"JR 剪票口內 B1F 銀の鈴エリア；也可改去 大丸東京店 B1F（10:00–20:00）。要先取行李進改札。",how:"進 JR 改札後往下到 B1F，找「銀の鈴エリア」。"}},
- b3:function(){return{sn:"東京キャラクターストリート＆東京おかしランド",name:"東京キャラクターストリート＆東京おかしランド",copy:"東京キャラクターストリート",floor:"B1F",gate:"out",hours:"ちいかわらんど 10:00–20:30／Calbee+ 09:00–21:00",open:"10:00",z:{side:"Y",level:"B1",gate:"out"},
+ b3:function(){return{sn:"東京キャラクターストリート＆東京おかしランド",name:"東京キャラクターストリート＆東京おかしランド",poi:"P_charst",copy:"",floor:"B1F",gate:"out",hours:"ちいかわらんど 10:00–20:30／Calbee+ 09:00–21:00",open:"10:00",z:{side:"Y",level:"B1",gate:"out"},
   tip:"東京駅一番街 B1F 同層順逛，不用換邊。",how:"在 B1F 東京駅一番街，沿 東京キャラクターストリート 與 東京おかしランド 順逛。"}}
 };
 function resolve(id){
  var b=BASE[id],r={id:id,g:b.g,prio:b.prio,ddur:b.dur,dur:(S.dur[id]!=null?S.dur[id]:b.dur),ess:!!b.ess,bonus:!!b.bonus};
- var d=DET[id]();for(var k in d)r[k]=d[k];return r;
+ var d=DET[id]();for(var k in d)r[k]=d[k];if(r.poi&&POI[r.poi]){r.copy=POI[r.poi].kw;r.mapNote=MAPNOTE[r.poi]||""}return r;
 }
 
 /* ================= 狀態（localStorage: tokyo_nav_v2） ================= */
-function freshState(){return{v:2,done:{},skipped:{},dur:{},order:DEF_ORDER.slice(),bonus:[],locker:"b1",lunch:"hanamaru",lkNo:"",lkGate:"",mode:"half",tab:"route",chip:"all",sel:null,simKey:"live",simTime:"",offset:0,simAt:0}}
+function freshState(){return{v:2,done:{},skipped:{},dur:{},order:DEF_ORDER.slice(),bonus:[],locker:"b1",lunch:"hanamaru",lkNo:"",lkGate:"",mode:"half",tab:"route",chip:"all",sel:null,selAt:0,bf:false,simKey:"live",simTime:"",offset:0,simAt:0}}
 function sortOrder(o){return o.map(function(id,i){return{id:id,i:i}}).sort(function(a,b){return (GR[BASE[a.id].g]-GR[BASE[b.id].g])||(a.i-b.i)}).map(function(x){return x.id})}
 function load(){
  try{var raw=localStorage.getItem(KEY);if(!raw)return freshState();
@@ -284,10 +355,11 @@ function nowMs(){return Date.now()+(S.offset||0)}
 function jstParts(ms){var f=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Tokyo",hour:"2-digit",minute:"2-digit",hour12:false}).formatToParts(new Date(ms));var o={};f.forEach(function(p){o[p.type]=p.value});return o}
 function hhmm(ms){var p=jstParts(ms);return (p.hour==="24"?"00":p.hour)+":"+p.minute}
 function fmtMin(min){var a=Math.abs(min),h=Math.floor(a/60),m=a%60;return h>0?h+" 小時 "+(m<10?"0":"")+m+" 分":m+" 分"}
+function fmtS(min){var a=Math.abs(min),h=Math.floor(a/60),m=a%60;return h>0?h+"h"+(m<10?"0":"")+m+"m":m+"m"}
 function setPill(el,target,warnAmber,warnRed){
  var min=Math.floor((target-nowMs())/60000),b=el.querySelector("b");el.className="pill";
- if(min<0){b.textContent="已過 "+fmtMin(min);el.classList.add("gray")}
- else{b.textContent="剩 "+fmtMin(min);if(min<warnRed)el.classList.add("red");else if(min<warnAmber)el.classList.add("amber")}
+ if(min<0){b.textContent="已過";el.classList.add("gray")}
+ else{b.textContent="剩 "+fmtS(min);if(min<warnRed)el.classList.add("red");else if(min<warnAmber)el.classList.add("amber")}
 }
 
 /* ================= 動態排程引擎（以 14:44 倒推） ================= */
@@ -390,13 +462,13 @@ function renderNext(){
  }
  var it=A.next,r=it.r;mc.style.display="";md.style.display="";
  mt.innerHTML="<em>下一步 "+hhmm(it.start)+"</em>"+esc(r.sn||r.name);
- mc.setAttribute("data-copy",r.copy);mc.dataset.o="複製店名";mc.textContent="複製店名";md.setAttribute("data-act","done");md.setAttribute("data-id",r.id);
- var trimmed=A.trims.list.indexOf(r.id)>=0;
+ mc.setAttribute("data-copy",r.copy);mc.dataset.o="複製";mc.textContent="複製";md.setAttribute("data-act","done");md.setAttribute("data-id",r.id);
+ var trimmed=A.trims.list.indexOf(r.id)>=0,sp=startPoi();
  setHTML(c,"<h3>👉 下一步　預計 "+hhmm(it.start)+"–"+hhmm(it.end)+"（"+it.dur+" 分）</h3><div class='nm'>"+esc(r.name)+"</div>"+
   "<div class='tags'>"+tagsOf(r,trimmed?"<span class='tag trim'>建議先跳過</span>":"")+"</div>"+
   (it.wait>0?"<div class='note'>⏳ "+esc(r.open)+" 才開門，會先等約 "+it.wait+" 分。</div>":"")+
   "<div class='tip"+(r.warn?" warn":"")+"'>"+esc(r.tip)+"</div>"+
-  "<div class='btns r1'><button class='cbtn' data-copy=\""+esc(r.copy)+"\" style='grid-column:1/4'>複製下一站日文店名</button></div>"+
+  "<button class='cbtn map' style='width:100%;margin-top:8px' data-act='route' data-a='"+sp.p+"' data-b='"+r.poi+"'>🗺 地圖畫路線："+esc(sp.label)+" → 這站</button>"+kwLine("地圖關鍵字",r.poi)+
   "<div class='btns r1'><button class='cbtn good' data-act='done' data-id='"+r.id+"'>完成</button><button class='cbtn ghost' data-act='lost' data-id='"+r.id+"'>我迷路了</button><button class='cbtn ghost' data-act='plus' data-id='"+r.id+"'>+10分排隊</button></div>");
 }
 function canMove(id,dir){
@@ -411,7 +483,7 @@ function stopCard(it,pos,isNext){
  var cls="sc"+(it.st==="done"?" done":it.st==="skip"?" skip":"")+(isNext?" cur":"")+(trim?" trimmed":"");
  if(it.st==="done"){
   var at=S.done[id]&&S.done[id]!==true?"　實際 "+hhmm(S.done[id])+" 完成":"";
-  return "<div class='"+cls+"'><div class='sh'><span class='ti'>✓ 已完成</span><span class='du'>"+esc(at)+"</span></div><div class='nm'>"+pos+". "+esc(r.name)+"</div><div class='btns' style='grid-template-columns:1fr 1fr'><button class='cbtn ghost' data-act='done' data-id='"+id+"'>取消完成</button><button class='cbtn ghost' data-copy=\""+esc(r.copy)+"\">複製店名</button></div></div>";
+  return "<div class='"+cls+"'><div class='sh'><span class='ti'>✓ 已完成</span><span class='du'>"+esc(at)+"</span></div><div class='nm'>"+pos+". "+esc(r.name)+"</div><div class='btns' style='grid-template-columns:1fr 1fr'><button class='cbtn ghost' data-act='done' data-id='"+id+"'>取消完成</button><button class='cbtn ghost' data-copy=\""+esc(r.copy)+"\">複製地圖關鍵字</button></div></div>";
  }
  if(it.st==="skip"){
   return "<div class='"+cls+"'><div class='sh'><span class='ti'>已跳過</span><span class='du'>不計入時間</span></div><div class='nm'>"+pos+". "+esc(r.name)+"</div><div class='btns' style='grid-template-columns:1fr'><button class='cbtn good' data-act='skip' data-id='"+id+"'>恢復這一站（"+r.dur+" 分）</button></div></div>";
@@ -419,10 +491,10 @@ function stopCard(it,pos,isNext){
  h+="<div class='"+cls+"'><div class='sh'><span class='ti'>"+hhmm(it.start)+"–"+hhmm(it.end)+"</span><span class='du'>"+it.dur+" 分"+(it.dur!==r.ddur?"（預設 "+r.ddur+"）":"")+"</span></div>";
  h+="<div class='nm'>"+pos+". "+esc(r.name)+"</div><div class='tags' style='margin:4px 0'>"+tagsOf(r,trim?"<span class='tag trim'>建議先跳過 #"+(trimIdx+1)+"</span>":"")+"</div>";
  if(it.wait>0)h+="<div class='meta'>⏳ "+esc(r.open)+" 才開門，先等約 "+it.wait+" 分</div>";
- h+="<div class='tp"+(r.warn?" warn":"")+"'>"+esc(r.tip)+"</div>";
+ h+="<div class='tp"+(r.warn?" warn":"")+"'>"+esc(r.tip)+"</div>"+kwLine("地圖關鍵字",r.poi);
  if(r.note)h+="<div class='note'>"+esc(r.note)+"<br><button class='cbtn ghost' style='margin-top:6px;font-size:12px;min-height:36px' data-copy=\""+esc(r.extraCopy)+"\">複製 "+esc(r.extraCopy)+"</button></div>";
  if(ui.remind===id)h+="<div class='remind'>提醒：確認已取行李再進 JR 剪票口，避免重複進出改札。<div class='rb'><button class='cbtn good' data-act='remind-ok' data-id='"+id+"'>我已取行李，完成這站</button><button class='cbtn ghost' data-act='remind-force' data-id='"+id+"'>仍然完成</button></div></div>";
- h+="<div class='btns r1'><button class='cbtn good' data-act='done' data-id='"+id+"'>完成</button>"+(r.ess?"<button class='cbtn ghost' disabled>必要站</button>":"<button class='cbtn ghost' data-act='skip' data-id='"+id+"'>跳過</button>")+"<button class='cbtn ghost' data-copy=\""+esc(r.copy)+"\">複製店名</button></div>";
+ h+="<div class='btns r1'><button class='cbtn good' data-act='done' data-id='"+id+"'>完成</button>"+(r.ess?"<button class='cbtn ghost' disabled>必要站</button>":"<button class='cbtn ghost' data-act='skip' data-id='"+id+"'>跳過</button>")+"<button class='cbtn map' data-act='route' data-a='"+startPoi().p+"' data-b='"+r.poi+"'>🗺 路線</button></div>";
  h+="<div class='btns r2'><button class='cbtn ghost' data-act='plus' data-id='"+id+"'>+10分排隊</button><button class='cbtn ghost' data-act='minus' data-id='"+id+"'>-5分</button><button class='cbtn ghost' data-act='up' data-id='"+id+"'"+(canMove(id,-1)?"":" disabled")+">↑</button><button class='cbtn ghost' data-act='down' data-id='"+id+"'"+(canMove(id,1)?"":" disabled")+">↓</button></div>";
  if(r.bonus)h+="<div class='btns' style='grid-template-columns:1fr'><button class='cbtn warn' data-act='bonus-rm' data-id='"+id+"'>移出今日行程</button></div>";
  return h+"</div>";
@@ -441,14 +513,14 @@ function renderBonus(){
   html+="<div class='alt'><div style='font-weight:600;font-size:14px'>"+esc(r.name)+"</div><div class='tip'>"+r.dur+" 分｜"+esc(r.floor)+"・剪票口"+(r.gate==="out"?"外":"內")+"｜"+esc(r.hours)+"</div><div class='tip'>"+esc(r.tip)+"</div>"+
    "<div class='small' style='margin-top:2px'>"+esc(added?"已加入今日行程（見上方清單）":after)+"</div><div class='btns' style='grid-template-columns:1.4fr 1fr'>"+
    (added?"<button class='cbtn warn' data-act='bonus-rm' data-id='"+id+"'>移出行程</button>":"<button class='cbtn good' data-act='bonus-add' data-id='"+id+"'>＋加入今日行程</button>")+
-   "<button class='cbtn ghost' data-copy=\""+esc(r.copy)+"\">複製店名</button></div></div>";
+   "<button class='cbtn ghost' data-copy=\""+esc(r.copy)+"\">複製地圖關鍵字</button></div>"+kwLine("地圖關鍵字",r.poi)+"</div>";
  });
  setHTML($("#bonusBody"),html);
 }
 function renderCx(){
  var lk=S.locker==="counter",html="";
- html+="<div class='cx'><h5>狀況 A：B1F 置物櫃全滿</h5><div class='small'>切到 1F 八重洲南口外的有人櫃台，取行李地點與地圖導引會一起換。</div>"+
-  "<button class='opt"+(lk?" on":"")+"' data-act='locker' data-arg='counter'><b>東京駅お荷物サービスカウンター</b><span>1F 八重洲南口外｜09:30–20:00｜M ¥1,000／件</span></button>"+
+ html+="<div class='cx'><h5>狀況 A：B1F 置物櫃全滿</h5><div class='small'>切到八重洲南口附近（搭電梯到 B1）的有人櫃台，寄物、取行李、迷路導引和地圖關鍵字會一起換。</div>"+
+  "<button class='opt"+(lk?" on":"")+"' data-act='locker' data-arg='counter'><b>東京駅お荷物サービスカウンター</b><span>八重洲南口附近搭電梯到 B1｜09:30–20:00｜M ¥1,000／件</span></button>"+
   "<button class='opt"+(!lk?" on":"")+"' data-act='locker' data-arg='b1'><b>東京駅一番街 B1F コインロッカー</b><span>八重洲側 B1F 剪票口外（預設）</span></button></div>";
  html+="<div class='cx'><h5>狀況 B：根室花まる 排隊超過 30 分</h5><div class='small'>換成附近的立食壽司備案，午餐那一站的店名、開門時間與路線都會跟著換。</div>";
  ["hanamaru","hakotaro","sushiyoko"].forEach(function(k){var L=LUNCH[k];
@@ -494,7 +566,7 @@ function moveStop(id,dir){
  if(j<0||j>=S.order.length||BASE[S.order[j]].g!==g)return;
  var t=S.order[i];S.order[i]=S.order[j];S.order[j]=t;
 }
-function doAct(a,id,arg){
+function doAct(a,id,arg,arg2){
  var g=id?BASE[id].g:null;
  switch(a){
   case "done":
@@ -516,70 +588,76 @@ function doAct(a,id,arg){
   case "sim":if(arg==="live")setClock("live");else{var p=PRESETS.filter(function(x){return x[0]===arg})[0];setClock(arg,p[1])}return;
   case "lost":setTab("lost",true);ui.destSel=id;renderAll(true);return;
   case "lostgo":setTab("lost",true);return;
+  case "route":showRoute(arg,arg2);return;
+  case "bf":S.bf=!S.bf;save();$("#bfBtn").classList.toggle("on",S.bf);if(ui.lastRoute)showRoute(ui.lastRoute[0],ui.lastRoute[1]);return;
   case "reset":
    if(!ui.resetArm){ui.resetArm=true;var b=$("#resetBtn");b.textContent="再按一次：確認清除所有進度";setTimeout(function(){ui.resetArm=false;b.textContent="重設回預設行程"},3500);return}
-   var keep={lkNo:S.lkNo,lkGate:S.lkGate,mode:S.mode,tab:S.tab};S=freshState();for(var k in keep)S[k]=keep[k];
+   var keep={lkNo:S.lkNo,lkGate:S.lkGate,mode:S.mode,tab:S.tab,bf:S.bf};S=freshState();for(var k in keep)S[k]=keep[k];
    ui.resetArm=false;ui.remind=null;$("#resetBtn").textContent="重設回預設行程";renderSim();break;
  }
  changed();
 }
 document.addEventListener("click",function(e){
  var c=e.target.closest("[data-copy]");if(c){e.preventDefault();copyText(c.getAttribute("data-copy"),c);return}
- var b=e.target.closest("[data-act]");if(b&&!b.disabled){e.preventDefault();doAct(b.getAttribute("data-act"),b.getAttribute("data-id"),b.getAttribute("data-arg"))}
+ var b=e.target.closest("[data-act]");if(b&&!b.disabled){e.preventDefault();var ac=b.getAttribute("data-act");if(ac==="route")doAct(ac,null,b.getAttribute("data-a"),b.getAttribute("data-b"));else doAct(ac,b.getAttribute("data-id"),b.getAttribute("data-arg"))}
 });
 document.addEventListener("touchstart",function(){ui.touch=Date.now()},{passive:true});
 ["lkNo","lkGate"].forEach(function(id){var el=$("#"+id);el.value=S[id]||"";el.oninput=function(){S[id]=el.value;save();ui.touch=0;renderAll(true)}});
 
 /* ================= 地標資料庫（官方日文／英文名） ================= */
 var LM=[
- {n:"八重洲地下中央口",s:"Y",l:"B1",g:"out",k:"yaesu b1 chuo 地下 改札 銀の鈴",note:"B1F 八重洲側主要剪票口，銀の鈴 與 Calbee+ 在附近"},
- {n:"銀の鈴（銀の鈴広場）",s:"Y",l:"B1",g:"out",k:"ginnosuzu 銀鈴 待ち合わせ",note:"B1F 剪票口外的集合地標，靠近八重洲地下中央口"},
- {n:"東京駅一番街 コインロッカー",s:"Y",l:"B1",g:"out",k:"locker 置物櫃 寄物",note:"八重洲 B1F 置物櫃區"},
- {n:"東京キャラクターストリート",s:"Y",l:"B1",g:"out",k:"character street キャラ 角色",note:"東京駅一番街 B1F，Pokémon、ちいかわ 等"},
- {n:"東京おかしランド",s:"Y",l:"B1",g:"out",k:"okashi 零食 calbee 卡樂比",note:"東京駅一番街 B1F 零食區"},
- {n:"東京ラーメンストリート",s:"Y",l:"B1",g:"out",k:"ramen 拉麵",note:"東京駅一番街 B1F 拉麵街"},
- {n:"ちいかわらんど TOKYO Station",s:"Y",l:"B1",g:"out",k:"chiikawa 吉伊卡哇",note:"東京キャラクターストリート C21"},
- {n:"ポケモンストア 東京駅店",s:"Y",l:"B1",g:"out",k:"pokemon 寶可夢",note:"東京キャラクターストリート 內"},
- {n:"どんぐり共和国 東京駅店",s:"Y",l:"B1",g:"out",k:"donguri totoro 龍貓 吉卜力",note:"東京キャラクターストリート 內"},
- {n:"Calbee+（カルビープラス）東京駅店",s:"Y",l:"B1",g:"out",k:"calbee 卡樂比 馬鈴薯",note:"東京おかしランド，八重洲地下中央改札正對面"},
- {n:"ヤエチカ（八重洲地下街）",s:"Y",l:"B1",g:"out",k:"yaechika 地下街",note:"B1F 地下街，直通 東京ミッドタウン八重洲"},
- {n:"東京ミッドタウン八重洲",s:"Y",l:"B1",g:"out",k:"midtown 中城",note:"B1F 與 ヤエチカ 直通"},
- {n:"立食い寿司 根室花まる 東京ミッドタウン八重洲店",s:"Y",l:"B1",g:"out",k:"hanamaru 壽司 花丸",note:"東京ミッドタウン八重洲 B1F"},
- {n:"立喰寿司 函太郎 東京駅一番街店",s:"Y",l:"B1",g:"out",k:"hakotaro 壽司 函太郎",note:"東京駅一番街 B1F，備案午餐"},
- {n:"立鮨 すし横 ヤエチカ店",s:"Y",l:"B1",g:"out",k:"sushiyoko 壽司 すし横",note:"ヤエチカ 北 1 號，備案午餐"},
- {n:"大丸東京店 B1F",s:"Y",l:"B1",g:"out",k:"daimaru 大丸 地下 食品",note:"大丸東京店 地下食品樓層"},
- {n:"八重洲北口",s:"Y",l:"1F",g:"out",k:"yaesu kita north 北口",note:"1F 八重洲側北邊剪票口，大丸、東京ギフトパレット 在這側"},
- {n:"八重洲中央口",s:"Y",l:"1F",g:"out",k:"yaesu chuo central 中央口",note:"1F 八重洲側中央剪票口，有大階梯下 B1F"},
- {n:"八重洲南口",s:"Y",l:"1F",g:"out",k:"yaesu minami south 南口",note:"1F 八重洲側南邊剪票口，東京駅お荷物サービスカウンター 在附近"},
- {n:"新幹線日本橋口",s:"Y",l:"1F",g:"out",k:"nihonbashi shinkansen 日本橋",note:"八重洲側北端的新幹線出入口"},
- {n:"大丸東京店",s:"Y",l:"1F",g:"out",k:"daimaru 大丸",note:"1F 連通八重洲北口"},
- {n:"東京ギフトパレット",s:"Y",l:"1F",g:"out",k:"gift palette 伴手禮",note:"1F 八重洲北口外伴手禮區"},
- {n:"PISTA & TOKYO 東京ギフトパレット店",s:"Y",l:"1F",g:"out",k:"pista 開心果",note:"東京ギフトパレット 內"},
- {n:"福砂屋 大丸東京店",s:"Y",l:"1F",g:"out",k:"fukusaya castella 長崎蛋糕",note:"大丸東京店 1F"},
- {n:"東京駅お荷物サービスカウンター",s:"Y",l:"1F",g:"out",k:"luggage counter 行李 寄放",note:"1F 八重洲南口外，09:30–20:00"},
- {n:"グラントウキョウ ノースタワー",s:"Y",l:"1F",g:"out",k:"gran tokyo north tower",note:"八重洲側北邊大樓，連大丸東京店"},
- {n:"グラントウキョウ サウスタワー",s:"Y",l:"1F",g:"out",k:"gran tokyo south tower",note:"八重洲側南邊大樓"},
- {n:"GRANSTA TOKYO 中央通路",s:"X",l:"1F",g:"in",k:"gransta central 中央 菓匠三全 萩の調",note:"JR 剪票口內 1F 主通道，菓匠三全 在這"},
- {n:"GRANSTA TOKYO 南通路",s:"X",l:"1F",g:"in",k:"gransta south 南 captain sweets burger",note:"JR 剪票口內 1F 南邊，Captain Sweets Burger 在這"},
- {n:"GRANSTA TOKYO 北通路",s:"X",l:"1F",g:"in",k:"gransta north 北",note:"JR 剪票口內 1F 北邊"},
- {n:"菓匠三全 グランスタ東京店",s:"X",l:"1F",g:"in",k:"sanzen 萩の調 萩之調",note:"GRANSTA TOKYO 中央通路"},
- {n:"Captain Sweets Burger 東京駅南通路店",s:"X",l:"1F",g:"in",k:"captain sweets burger 漢堡",note:"GRANSTA TOKYO 南通路"},
- {n:"PRESS BUTTER SAND グランスタ東京 銀の鈴店",s:"X",l:"B1",g:"in",k:"press butter sand 奶油夾心餅乾",note:"JR 剪票口內 B1F 銀の鈴エリア（期間限定店）"},
- {n:"東北新幹線 改札口",s:"X",l:null,g:"in",k:"shinkansen tohoku 新幹線 乗換口 hayabusa",note:"JR 剪票口內，跟著「新幹線」指標"},
- {n:"北自由通路",s:"P",l:"1F",g:"out",k:"kita jiyu 自由通路 north passage",note:"1F 剪票口外，連接 八重洲北口 ⇄ 丸の内北口"},
- {n:"南自由通路",s:"P",l:"1F",g:"out",k:"minami jiyu 自由通路 south passage",note:"1F 剪票口外，連接 八重洲南口 ⇄ 丸の内南口"},
- {n:"北地下自由通路",s:"P",l:"B1",g:"out",k:"kita chika jiyu 地下 自由通路",note:"B1F 剪票口外，連接 大丸東京店 ⇄ 丸の内地下北口"},
- {n:"丸の内北口",s:"M",l:"1F",g:"out",k:"marunouchi kita north 丸之內 北口",note:"1F 丸之內側北邊剪票口，近 新丸の内ビルディング"},
- {n:"丸の内中央口",s:"M",l:"1F",g:"out",k:"marunouchi chuo 中央口 皇居 紅磚",note:"1F 丸之內紅磚站體正面，正對 行幸通り"},
- {n:"丸の内南口",s:"M",l:"1F",g:"out",k:"marunouchi minami south 南口",note:"1F 丸之內側南邊剪票口，近 丸の内ビルディング"},
- {n:"丸の内地下南口",s:"M",l:"B1",g:"out",k:"marunouchi chika minami 地下 南口",note:"B1F 丸之內側剪票口，動輪の広場 在外面"},
- {n:"動輪の広場",s:"M",l:"B1",g:"out",k:"dorin 動輪 SL",note:"B1F 丸の内地下南口 改札外，蒸汽機車動輪紀念物"},
- {n:"行幸通り",s:"M",l:"1F",g:"out",k:"gyoko dori 皇居 大道",note:"丸の内中央口正面往皇居的大路"},
- {n:"KITTE 丸の内",s:"M",l:"1F",g:"out",k:"kitte 郵局",note:"丸之內側，在 丸の内南口 前方，6F 是 KITTEガーデン"},
- {n:"KITTEガーデン",s:"M",l:"6F",g:"out",k:"kitte garden 屋上庭園",note:"KITTE 丸の内 6F 屋上庭園"},
- {n:"丸の内オアゾ",s:"M",l:"1F",g:"out",k:"oazo OAZO",note:"丸之內側北邊大樓，丸の内北口 一帶"},
- {n:"新丸の内ビルディング",s:"M",l:"1F",g:"out",k:"shin marubiru 新丸大樓",note:"丸之內側，近 丸の内北口，北自由通路 丸之內側出口附近"},
- {n:"丸の内ビルディング",s:"M",l:"1F",g:"out",k:"marubiru 丸大樓",note:"丸之內側大樓，丸の内南口 前方"}
+ {n:"八重洲地下中央口",p:"P_g_yB1",s:"Y",l:"B1",g:"out",k:"yaesu b1 chuo 地下 改札",note:"B1F 八重洲側主要剪票口，東京おかしランド／銀の鈴 在附近"},
+ {n:"東京駅一番街B1（のぞみ広場）",p:"P_nozomi",s:"Y",l:"B1",g:"out",k:"nozomi 廣場 函太郎",note:"B1F 八重洲地下中央口外的小廣場，函太郎 在旁邊"},
+ {n:"東京駅一番街 コインロッカー",p:"P_locker",s:"Y",l:"B1",g:"out",k:"locker 置物櫃 寄物",note:"八重洲 B1F 置物櫃區"},
+ {n:"東京キャラクターストリート",p:"P_charst",s:"Y",l:"B1",g:"out",k:"character street キャラ 角色",note:"東京駅一番街 B1F 角色商店街"},
+ {n:"東京おかしランド",p:"P_okashi",s:"Y",l:"B1",g:"out",k:"okashi 零食 calbee 卡樂比",note:"東京駅一番街 B1F 零食區，Calbee+ 在這"},
+ {n:"東京ラーメンストリート",p:"P_ramen",s:"Y",l:"B1",g:"out",k:"ramen 拉麵",note:"東京駅一番街 B1F 拉麵街（偏八重洲南口）"},
+ {n:"ちいかわらんど TOKYO Station",p:"P_charst",s:"Y",l:"B1",g:"out",k:"chiikawa 吉伊卡哇",note:"東京キャラクターストリート C21"},
+ {n:"どんぐり共和国 東京駅店",p:"P_charst",s:"Y",l:"B1",g:"out",k:"donguri totoro 龍貓 吉卜力",note:"東京キャラクターストリート 內"},
+ {n:"Calbee+（カルビープラス）東京駅店",p:"P_okashi",s:"Y",l:"B1",g:"out",k:"calbee 卡樂比 馬鈴薯",note:"東京おかしランド，八重洲地下中央改札正對面"},
+ {n:"ヤエチカ（八重洲地下街）",p:"P_yaechika",s:"Y",l:"B1",g:"out",k:"yaechika 地下街",note:"B1F 地下街，直通 東京ミッドタウン八重洲"},
+ {n:"東京ミッドタウン八重洲",p:"P_hanamaru",s:"Y",l:"B1",g:"out",k:"midtown 中城",note:"B1F 與 ヤエチカ 直通（地圖用 B1 的 根室花まる 定位）"},
+ {n:"立食い寿司 根室花まる 東京ミッドタウン八重洲店",p:"P_hanamaru",s:"Y",l:"B1",g:"out",k:"hanamaru 壽司 花丸",note:"東京ミッドタウン八重洲 B1F"},
+ {n:"立喰寿司 函太郎 東京駅一番街店",p:"P_nozomi",s:"Y",l:"B1",g:"out",k:"hakotaro 壽司 函太郎",note:"東京駅一番街 B1F のぞみ広場 旁"},
+ {n:"立鮨 すし横 ヤエチカ店",p:"P_sushiyoko",s:"Y",l:"B1",g:"out",k:"sushiyoko 壽司 すし横",note:"ヤエチカ 北 1 號"},
+ {n:"大丸東京店 B1F",p:"P_gtnB1",s:"Y",l:"B1",g:"out",k:"daimaru 大丸 地下 食品",note:"大丸東京店 地下食品樓層"},
+ {n:"八重洲北口",p:"P_g_yN",s:"Y",l:"1F",g:"out",k:"yaesu kita north 北口",note:"1F 八重洲側北邊剪票口，大丸、東京ギフトパレット 在這側"},
+ {n:"八重洲中央口",p:"P_g_yC",s:"Y",l:"1F",g:"out",k:"yaesu chuo central 中央口",note:"1F 八重洲側中央剪票口，附近有樓梯下 B1F"},
+ {n:"八重洲南口",p:"P_g_yS",s:"Y",l:"1F",g:"out",k:"yaesu minami south 南口",note:"1F 八重洲側南邊剪票口，お荷物サービスカウンター 在附近"},
+ {n:"新幹線日本橋口",p:"P_g_nihon",s:"Y",l:"1F",g:"out",k:"nihonbashi shinkansen 日本橋",note:"八重洲側北端的新幹線出入口"},
+ {n:"ポケモンストア 東京駅店",p:"P_ichiban1F",s:"Y",l:"1F",g:"out",k:"pokemon 寶可夢",note:"官方地圖標在 1F 八重洲北口／日本橋口一帶（東京駅一番街 1F）"},
+ {n:"大丸東京店",p:"P_daimaru",s:"Y",l:"1F",g:"out",k:"daimaru 大丸",note:"1F 連通八重洲北口"},
+ {n:"東京ギフトパレット",p:"P_giftpal",s:"Y",l:"1F",g:"out",k:"gift palette 伴手禮",note:"1F 八重洲北口外伴手禮區"},
+ {n:"PISTA & TOKYO 東京ギフトパレット店",p:"P_giftpal",s:"Y",l:"1F",g:"out",k:"pista 開心果",note:"東京ギフトパレット 內"},
+ {n:"福砂屋 大丸東京店",p:"P_daimaru",s:"Y",l:"1F",g:"out",k:"fukusaya castella 長崎蛋糕",note:"大丸東京店 1F"},
+ {n:"東京駅お荷物サービスカウンター",p:"P_counter",s:"Y",l:"1F",g:"out",k:"luggage counter 行李 寄放",note:"八重洲南口附近搭電梯到 B1，09:30–20:00"},
+ {n:"グラントウキョウ ノースタワー",p:"P_gtn",s:"Y",l:"1F",g:"out",k:"gran tokyo north tower",note:"八重洲側北邊大樓，大丸東京店 在裡面"},
+ {n:"グラントウキョウ サウスタワー",p:"P_gts",s:"Y",l:"1F",g:"out",k:"gran tokyo south tower",note:"八重洲側南邊大樓"},
+ {n:"GRANSTA TOKYO 中央通路",p:"P_gcentral",s:"X",l:"1F",g:"in",k:"gransta central 中央 菓匠三全 萩の調",note:"JR 剪票口內 1F 主通道"},
+ {n:"GRANSTA TOKYO 南通路",p:"P_south",s:"X",l:"1F",g:"in",k:"gransta south 南 captain sweets burger",note:"JR 剪票口內 1F 南邊（丸の内南口 改札內側）"},
+ {n:"GRANSTA TOKYO 北通路",p:"P_gnorth",s:"X",l:"1F",g:"in",k:"gransta north 北",note:"JR 剪票口內 1F 北邊"},
+ {n:"菓匠三全 グランスタ東京店",p:"P_sanzen",s:"X",l:"1F",g:"in",k:"sanzen 萩の調 萩之調",note:"GRANSTA TOKYO 中央通路"},
+ {n:"Captain Sweets Burger 東京駅南通路店",p:"P_g_mnS",s:"X",l:"1F",g:"in",k:"captain sweets burger 漢堡",note:"1F 丸の内南口 改札內 南通路"},
+ {n:"GRANROOF（グランルーフ）",p:"P_g_yS",s:"Y",l:"1F",g:"out",k:"granroof grand roof 大屋頂 白色帆布屋頂 グランルーフ 高速巴士",note:"八重洲側白色大屋頂，橫跨八重洲中央口到八重洲南口；地圖用「八重洲南口」"},
+ {n:"銀の鈴広場",p:"P_ginnosuzu",s:"X",l:"B1",g:"in",k:"ginnosuzu 銀鈴 待ち合わせ",note:"B1F JR 剪票口內的集合地標（靠八重洲地下中央口）"},
+ {n:"PRESS BUTTER SAND グランスタ東京 銀の鈴店",p:"P_ginnosuzu",s:"X",l:"B1",g:"in",k:"press butter sand 奶油夾心餅乾",note:"JR 剪票口內 B1F 銀の鈴エリア（期間限定店）"},
+ {n:"東北新幹線 改札口",p:"P_tohoku",s:"X",l:null,g:"in",k:"shinkansen tohoku 新幹線 のりかえ口 hayabusa",note:"JR 剪票口內，跟著「新幹線」指標"},
+ {n:"北自由通路",p:"P_kitajiyu",s:"P",l:"1F",g:"out",k:"kita jiyu 自由通路 north passage",note:"1F 剪票口外，連接 八重洲北口 ⇄ 丸の内北口"},
+ {n:"南自由通路",p:"P_g_yS",s:"P",l:"1F",g:"out",k:"minami jiyu 自由通路 south passage",note:"1F 剪票口外，連接 八重洲南口 ⇄ 丸の内南口（官方地圖沒有這個名稱，用八重洲南口定位）"},
+ {n:"北地下自由通路",p:"P_kitachika",s:"P",l:"B1",g:"out",k:"kita chika jiyu 地下 自由通路",note:"B1F 剪票口外，連接 大丸東京店 ⇄ 丸の内地下北口"},
+ {n:"丸の内北口",p:"P_g_mnN",s:"M",l:"1F",g:"out",k:"marunouchi kita north 丸之內 北口",note:"1F 丸之內側北邊剪票口"},
+ {n:"丸の内中央口",p:"P_g_mnC",s:"M",l:"1F",g:"out",k:"marunouchi chuo 中央口 皇居 紅磚",note:"1F 丸之內紅磚站體正面（IC 卡專用改札）"},
+ {n:"丸の内南口",p:"P_g_mnS",s:"M",l:"1F",g:"out",k:"marunouchi minami south 南口",note:"1F 丸之內側南邊剪票口"},
+ {n:"丸の内地下北口",p:"P_g_mnBN",s:"M",l:"B1",g:"out",k:"marunouchi chika kita 地下 北口",note:"B1F 丸之內側北邊剪票口，北地下自由通路 在附近"},
+ {n:"丸の内地下中央口",p:"P_g_mnBC",s:"M",l:"B1",g:"out",k:"marunouchi chika chuo 地下 中央",note:"B1F 丸之內側中央剪票口"},
+ {n:"丸の内地下南口",p:"P_g_mnBS",s:"M",l:"B1",g:"out",k:"marunouchi chika minami 地下 南口",note:"B1F 丸之內側剪票口，動輪の広場 在外面"},
+ {n:"動輪の広場",p:"P_dorin",s:"M",l:"B1",g:"out",k:"dorin 動輪 SL",note:"B1F 丸の内地下南口 改札外"},
+ {n:"行幸通り",p:"P_g_mnC",s:"M",l:"1F",g:"out",k:"gyoko dori 皇居 大道",note:"丸の内中央口正面往皇居的大路（地圖用 丸の内中央口 定位）"},
+ {n:"KITTE 丸の内",p:"P_kitte",s:"M",l:"1F",g:"out",k:"kitte 郵局",note:"丸之內側，在 丸の内南口 前方"},
+ {n:"KITTEガーデン",p:"P_kitte",s:"M",l:"6F",g:"out",k:"kitte garden 屋上庭園",note:"KITTE 丸の内 6F 屋上庭園"},
+ {n:"丸の内オアゾ",p:"P_oazo",s:"M",l:"1F",g:"out",k:"oazo OAZO",note:"丸之內側北邊大樓，丸の内北口 一帶"},
+ {n:"新丸の内ビルディング",p:"P_shinmaru",s:"M",l:"1F",g:"out",k:"shin marubiru 新丸ビル 新丸大樓",note:"丸之內側，丸の内北口 附近"},
+ {n:"丸の内ビルディング",p:"P_maru",s:"M",l:"1F",g:"out",k:"marubiru 丸ビル 丸大樓",note:"丸之內側大樓，丸の内南口 前方"}
 ];
 var SIDE={Y:"八重洲側（東）",M:"丸之內側（西）",P:"自由通路（連接八重洲⇄丸之內）",X:"JR 剪票口內（兩側相通）"};
 var LVL=function(l){return l?(l==="B1"?"B1F":l):"樓層請看指標"};
@@ -593,8 +671,9 @@ function norm(s){return s.toLowerCase().replace(/[\s　・＆&（）()＋+]/g,""
 function renderRes(){
  var q=norm($("#q").value||"");
  var list=LM.map(function(x,i){return{x:x,i:i}}).filter(function(o){return matchChip(o.x)&&(!q||norm(o.x.n+" "+o.x.k+" "+o.x.note).indexOf(q)>=0)});
+ if(q)list.sort(function(u,v){function sc(x){var n=norm(x.n),k=norm(x.k);return n.indexOf(q)===0?0:n.indexOf(q)>=0?1:k.indexOf(q)>=0?2:3}return (sc(u.x)-sc(v.x))||(u.i-v.i)});
  $("#res").innerHTML=list.length?list.map(function(o){var x=o.x;return "<button class='it"+(S.sel===x.n?" sel":"")+"' data-i='"+o.i+"'><div class='a'>"+esc(x.n)+"</div><div class='c'>"+SIDE[x.s].split("（")[0]+"・"+LVL(x.l)+"・"+(x.g==="in"?"剪票口內":"剪票口外")+"　"+esc(x.note)+"</div></button>"}).join(""):"<div class='small' style='padding:10px'>找不到。換個關鍵字，或改選上方分類。</div>";
- $("#res").querySelectorAll(".it").forEach(function(b){b.onclick=function(){S.sel=LM[+b.dataset.i].n;save();renderRes();renderGuide();var g=$("#guide");if(g.scrollIntoView)g.scrollIntoView({behavior:"smooth",block:"start"})}});
+ $("#res").querySelectorAll(".it").forEach(function(b){b.onclick=function(){S.sel=LM[+b.dataset.i].n;S.selAt=Date.now();save();renderRes();renderGuide();var g=$("#guide");if(g.scrollIntoView)g.scrollIntoView({behavior:"smooth",block:"start"})}});
 }
 function currentDestId(){
  var ids=A.todo.map(function(x){return x.id});
@@ -657,9 +736,11 @@ function renderGuide(){
  var s=resolve(did),r=route(from,s);
  setHTML(g,"<div class='out-box'><h4 style='margin-top:0'>① 你現在的位置</h4><div class='tip'><b>"+esc(from.n)+"</b><br>"+SIDE[from.s]+"・"+LVL(from.l)+"・"+(from.g==="in"?"JR 剪票口內":"剪票口外")+"</div>"+
   "<h4>② 怎麼走到「"+esc(s.name)+"」</h4>"+r.alerts.map(function(a){return "<div class='alert'>"+esc(a)+"</div>"}).join("")+"<ol>"+r.steps.map(function(t){return "<li>"+t+"</li>"}).join("")+"</ol>"+
-  "<h4>③ 複製貼進下方官方地圖算路線</h4><div class='two'><button class='cbtn' style='flex:1' data-copy=\""+esc(from.n)+"\">複製出發地</button><button class='cbtn' style='flex:1' data-copy=\""+esc(s.copy)+"\">複製目的地</button></div>"+
-  "<div class='two' style='margin-top:6px'><button class='cbtn ghost' style='flex:1' id='showMap'>切到上下各半看地圖</button></div>"+
-  "<div class='small' style='margin-top:6px'>出發地："+esc(from.n)+"<br>目的地："+esc(s.copy)+"</div></div>");
+  "<h4>③ 官方地圖</h4><button class='cbtn map' style='width:100%' data-act='route' data-a='"+from.p+"' data-b='"+s.poi+"'>🗺 在下方地圖畫出路線（自動帶入）</button>"+
+  kwLine("出發地關鍵字",from.p)+kwLine("目的地關鍵字",s.poi)+
+  "<details style='margin-top:8px'><summary class='small' style='min-height:32px;padding-top:6px'>自動帶入失敗時：手動搜尋步驟</summary><ol class='steps'><li>地圖最上方「キーワードで検索する」貼上<b>目的地關鍵字</b>，按 🔍</li><li>在結果列表按橘色「目的地に設定」</li><li>上方 START 欄貼上<b>出發地關鍵字</b>，按 🔍，點選結果</li><li>按「案内を開始する」</li></ol></details>"+
+  (S.mode==="full"?"<div class='two' style='margin-top:6px'><button class='cbtn ghost' style='flex:1' id='showMap'>切到上下各半看地圖</button></div>":"")+
+  "</div>");
  var sm=$("#showMap");if(sm)sm.onclick=function(){setMode("half")};
 }
 
@@ -680,12 +761,14 @@ $("#gpsBtn").onclick=function(){
 };
 
 /* ================= 版面與分頁 ================= */
-function setMode(m){var a=$("#app");a.className=m;S.mode=m;save();document.querySelectorAll(".mbtn").forEach(function(b){b.classList.toggle("on",b.dataset.mode===m)})}
+function setMode(m){var a=$("#app");a.className=m;S.mode=m;save();if(A)renderGuide();document.querySelectorAll(".mbtn").forEach(function(b){b.classList.toggle("on",b.dataset.mode===m)})}
 document.querySelectorAll(".mbtn").forEach(function(b){b.onclick=function(){setMode(b.dataset.mode)}});
 function setTab(t,user){S.tab=t;save();document.querySelectorAll("#tabs button").forEach(function(b){b.classList.toggle("on",b.dataset.tab===t)});document.querySelectorAll(".pane").forEach(function(p){p.classList.toggle("on",p.id==="pane-"+t)});if(user&&$("#app").classList.contains("compact"))setMode("half")}
 document.querySelectorAll("#tabs button").forEach(function(b){b.onclick=function(){setTab(b.dataset.tab,true)}});
 $("#reload").onclick=function(){var f=$("#map");f.src=f.src};
 
+$("#banner").addEventListener("click",function(e){if(e.target.closest("button"))return;this.classList.toggle("open")});
+$("#bfBtn").classList.toggle("on",!!S.bf);
 renderChips();renderRes();renderSim();
 setMode(S.mode||"half");setTab(S.tab||"route");
 renderAll(true);
