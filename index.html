@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f2744">
+<title>東京駅 12/12 導航</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#0f2744;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","PingFang TC","Noto Sans TC",sans-serif;color:#1c2733}
+#app{display:flex;flex-direction:column;height:100vh;height:100dvh;padding-top:env(safe-area-inset-top)}
+button{font:inherit;cursor:pointer}
+#top{display:flex;flex-direction:column;background:#f3f6fa;min-height:0;overflow:hidden}
+#app.compact #top{flex:0 0 auto}
+#app.half #top{flex:0 0 50%}
+#app.full #top{flex:1 1 auto}
+#app.compact #topbody,#app.compact #previews{display:none}
+#app.compact #mini{display:flex}
+#app.full #mapwrap{display:none}
+#hdr{background:#0f2744;color:#fff;padding:5px 10px 6px;flex:0 0 auto}
+.row{display:flex;align-items:center;gap:6px}
+#clock{font-size:26px;font-weight:700;letter-spacing:.5px;font-variant-numeric:tabular-nums;line-height:1}
+#clock small{font-size:11px;font-weight:500;opacity:.7;margin-left:3px}
+#modes{margin-left:auto;display:flex;gap:4px}
+.mbtn{background:#1f3d63;color:#cfe0f5;border:1px solid #35557f;border-radius:8px;padding:6px 8px;font-size:12px;line-height:1}
+.mbtn.on{background:#ffd23f;color:#3a2c00;border-color:#ffd23f;font-weight:700}
+#pills{display:flex;gap:6px;margin-top:5px}
+.pill{flex:1;border-radius:10px;padding:5px 8px;background:#1d7a4d;color:#fff;min-width:0}
+.pill b{display:block;font-size:17px;font-variant-numeric:tabular-nums;line-height:1.15}
+.pill span{font-size:11px;opacity:.9}
+.pill.amber{background:#e8a200;color:#2b1f00}
+.pill.red{background:#c92a2a;animation:blink 1.2s infinite}
+.pill.gray{background:#4a5668}
+@keyframes blink{50%{opacity:.72}}
+#previews{display:flex;gap:5px;margin-top:5px;align-items:center;overflow-x:auto;white-space:nowrap}
+#previews .lb{font-size:11px;opacity:.7}
+.pv{background:transparent;color:#cfe0f5;border:1px solid #4a6a96;border-radius:14px;padding:4px 10px;font-size:12px}
+.pv.on{background:#fff;color:#0f2744;font-weight:700;border-color:#fff}
+#mini{display:none;align-items:center;gap:6px;margin-top:6px;background:#173558;border-radius:10px;padding:5px 6px 5px 8px}
+#mini .t{flex:1;min-width:0;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mini .t em{font-style:normal;opacity:.65;font-size:11px;margin-right:4px}
+.cbtn{background:#ffd23f;color:#3a2c00;border:0;border-radius:8px;padding:7px 10px;font-weight:700;font-size:13px;white-space:nowrap}
+.cbtn.ghost{background:#e4ecf6;color:#0f2744}
+.cbtn.done{background:#2fb36b;color:#fff}
+#tabs{display:flex;background:#e2e9f2;flex:0 0 auto}
+#tabs button{flex:1;border:0;background:transparent;padding:10px 4px;font-size:14px;font-weight:600;color:#5b6b80;border-bottom:3px solid transparent}
+#tabs button.on{color:#0f2744;border-bottom-color:#0f2744;background:#f3f6fa}
+#topbody{flex:1 1 auto;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:10px 10px 24px}
+.pane{display:none}.pane.on{display:block}
+.card{background:#fff;border-radius:12px;padding:10px 12px;margin-bottom:10px;box-shadow:0 1px 3px rgba(15,39,68,.12)}
+.card h3{margin:0 0 6px;font-size:14px;color:#0f2744}
+.next{border:2px solid #0f2744}
+.next .nm{font-size:18px;font-weight:700;line-height:1.3;margin:2px 0 6px}
+.tags{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}
+.tag{font-size:11px;border-radius:6px;padding:2px 6px;background:#e4ecf6;color:#25476f}
+.tag.out{background:#dff3e6;color:#17623b}.tag.in{background:#fde7d3;color:#8a4300}
+.tip{font-size:13px;line-height:1.5;color:#33414f}
+.tip.warn{color:#9a3412;font-weight:600}
+.stop{display:flex;gap:8px;padding:9px 0;border-top:1px solid #e6ecf3}
+.stop:first-child{border-top:0}
+.stop input{width:22px;height:22px;margin-top:2px;flex:0 0 auto}
+.stop .b{flex:1;min-width:0}
+.stop .tm{font-size:12px;color:#5b6b80;font-variant-numeric:tabular-nums}
+.stop .n{font-size:14px;font-weight:600;line-height:1.35}
+.stop.done .n{text-decoration:line-through;color:#8a97a8}
+.stop.cur{background:#fff9e0;margin:0 -12px;padding:9px 12px;border-radius:8px}
+.stop .d{font-size:12px;color:#4b5a6b;line-height:1.5;margin-top:2px}
+.stop .acts{margin-top:5px;display:flex;gap:6px;flex-wrap:wrap}
+.stop .acts button{font-size:12px;padding:5px 8px}
+input[type=text],input[type=search]{width:100%;font-size:16px;border:1px solid #c5d0de;border-radius:10px;padding:10px;background:#fff;color:#1c2733}
+.two{display:flex;gap:6px}
+.lbl{font-size:12px;color:#5b6b80;margin:6px 0 3px}
+.alt{padding:8px 0;border-top:1px solid #e6ecf3}.alt:first-child{border-top:0}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:8px 0 4px;-webkit-overflow-scrolling:touch}
+.chip{flex:0 0 auto;border:1px solid #b7c4d6;background:#fff;color:#25476f;border-radius:16px;padding:6px 11px;font-size:13px}
+.chip.on{background:#0f2744;color:#fff;border-color:#0f2744}
+.res{max-height:220px;overflow-y:auto;background:#fff;border-radius:10px;border:1px solid #dbe3ee;-webkit-overflow-scrolling:touch}
+.it{display:block;width:100%;text-align:left;background:#fff;border:0;border-bottom:1px solid #edf1f6;padding:9px 10px}
+.it:last-child{border-bottom:0}
+.it .a{font-size:14px;font-weight:600;color:#14283f}
+.it .c{font-size:11px;color:#6b7a8d;margin-top:1px}
+.it.sel{background:#fff3c4}
+.out-box{background:#fff;border-radius:12px;padding:10px 12px;margin-top:10px;border:2px solid #ffd23f}
+.out-box h4{margin:8px 0 4px;font-size:13px;color:#0f2744}
+.out-box ol{margin:0;padding-left:20px;font-size:13.5px;line-height:1.55}
+.out-box li{margin-bottom:4px}
+.alert{background:#fde8e8;color:#9b1c1c;border-radius:8px;padding:6px 8px;margin:4px 0;font-size:13px;font-weight:600}
+.small{font-size:12px;color:#5b6b80;line-height:1.5}
+select{width:100%;font-size:15px;padding:9px;border-radius:10px;border:1px solid #c5d0de;background:#fff}
+#bottom{flex:1 1 0;display:flex;flex-direction:column;min-height:0;background:#0f2744}
+#app.full #bottom{flex:0 0 auto}
+#mapbar{display:flex;align-items:center;gap:6px;padding:5px 8px;color:#fff;font-size:12px;flex:0 0 auto}
+#mapbar .tt{flex:1;min-width:0;line-height:1.25}
+#mapbar a,#mapbar button{background:#1f3d63;color:#fff;border:1px solid #35557f;border-radius:8px;padding:6px 8px;font-size:12px;text-decoration:none;white-space:nowrap}
+#mapwrap{flex:1 1 auto;min-height:0;background:#fff}
+#mapwrap iframe{width:100%;height:100%;border:0;display:block}
+</style>
+</head>
+<body>
+<div id="app" class="half">
+ <section id="top">
+  <div id="hdr">
+   <div class="row">
+    <div id="clock">--:--<small>JST</small></div>
+    <div id="modes">
+     <button class="mbtn" data-mode="compact">收合精簡列</button>
+     <button class="mbtn" data-mode="half">上下各半</button>
+     <button class="mbtn" data-mode="full">展開清單</button>
+    </div>
+   </div>
+   <div id="pills">
+    <div class="pill" id="p1"><span>距 13:50 取行李</span><b>--</b></div>
+    <div class="pill" id="p2"><span>距 14:44 はやぶさ29号</span><b>--</b></div>
+   </div>
+   <div id="previews"><span class="lb">預覽時間</span></div>
+   <div id="mini"><div class="t" id="miniT"></div><button class="cbtn" id="miniC">複製</button></div>
+  </div>
+  <div id="tabs"><button data-tab="route" class="on">路線與進度</button><button data-tab="lost">迷路定位</button></div>
+  <div id="topbody">
+   <div class="pane on" id="pane-route">
+    <div class="card next" id="nextCard"></div>
+    <div class="card"><h3>✅ 行程清單（點勾選會自動存在這支手機）</h3><div id="stops"></div>
+     <div style="margin-top:8px"><button class="cbtn ghost" id="resetBtn">全部重設</button></div></div>
+    <div class="card"><h3>🔒 置物櫃備忘</h3>
+     <div class="two"><div style="flex:1"><div class="lbl">櫃號</div><input type="text" id="lkNo" placeholder="例：B-23"></div>
+     <div style="flex:1.4"><div class="lbl">附近剪票口／地標</div><input type="text" id="lkGate" placeholder="例：八重洲地下中央口旁"></div></div>
+     <div class="small" style="margin-top:6px">取行李後 QR／密碼也可以記在這裡。只存在這支手機的瀏覽器。</div></div>
+    <div class="card"><h3>⏱ 時間充裕再逛（12:40–13:50）</h3><div id="alts"></div></div>
+   </div>
+   <div class="pane" id="pane-lost">
+    <div class="card"><h3>📍 我現在看到的最近店名／改札口是？</h3>
+     <input type="search" id="q" placeholder="輸入店名或改札口，例：ちいかわ、八重洲北口、GRANSTA" autocomplete="off" autocapitalize="off">
+     <div class="chips" id="chips"></div>
+     <div class="res" id="res"></div>
+    </div>
+    <div class="card"><h3>🎯 要去哪一站</h3>
+     <select id="dest"></select>
+     <div class="small" style="margin-top:4px">預設是清單中的「下一步」，也可以手動改。</div></div>
+    <div id="guide"></div>
+    <div class="card"><h3>🛰 嘗試 GPS 輔助</h3>
+     <button class="cbtn" id="gpsBtn">嘗試 GPS 輔助</button>
+     <div class="tip" id="gpsOut" style="margin-top:8px"></div>
+     <div class="small" style="margin-top:6px">GPS 只在戶外大致分得出八重洲（東）或丸之內（西）側。地下 B1F 訊號會飄移、也分不出樓層，請用上面的地標選單。</div></div>
+   </div>
+  </div>
+ </section>
+ <section id="bottom">
+  <div id="mapbar">
+   <div class="tt"><b>官方 ステーションナビ</b><br><span style="opacity:.75">可直接貼上店名搜路線</span></div>
+   <button id="reload">重新載入</button>
+   <a href="https://tokyo-stguide.cloudrail.jp/web/Sta.Navi-TYO/v0300/" target="_blank" rel="noopener">另開全螢幕</a>
+  </div>
+  <div id="mapwrap"><iframe id="map" src="https://tokyo-stguide.cloudrail.jp/web/Sta.Navi-TYO/v0300/" title="ステーションナビ" allow="geolocation; clipboard-write" referrerpolicy="no-referrer-when-downgrade"></iframe></div>
+ </section>
+</div>
+<script>
+"use strict";
+var $=function(s){return document.querySelector(s)};
+var esc=function(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})};
+var LS={get:function(k,d){try{var v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set:function(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+/* ---------- 行程 ---------- */
+// zone: side Y=八重洲 / M=丸之內 / P=自由通路 / X=剪票口內（可穿越兩側）;level; gate out/in
+var STOPS=[
+ {id:"s1",t:"10:20",lbl:"1",name:"東京駅一番街 B1F コインロッカー",copy:"東京駅一番街 コインロッカー",floor:"B1F",gate:"out",hours:"全日（置物櫃 24h 以站內為準）",
+  tip:"八重洲側剪票口外，B1F 東京駅一番街的置物櫃區（找黃色「コインロッカー」指標）。放完拍照＋把櫃號寫進下方「置物櫃備忘」。備案：1F 八重洲南口外 東京駅お荷物サービスカウンター 09:30–20:00，M ¥1,000／件。",
+  z:{side:"Y",level:"B1",gate:"out"},how:"從八重洲地下中央口外往 東京駅一番街 方向，B1F 剪票口外就有置物櫃區。找不到空櫃就改走 1F 八重洲南口外的 東京駅お荷物サービスカウンター。"},
+ {id:"s2a",t:"10:30",lbl:"2A",name:"PISTA & TOKYO 東京ギフトパレット店",copy:"PISTA & TOKYO 東京ギフトパレット店",floor:"1F",gate:"out",hours:"週六 09:00–20:30",
+  tip:"1F 八重洲北口外。先搶冷藏限定 ピスタージュ，可加購保冷劑。",
+  z:{side:"Y",level:"1F",gate:"out"},how:"到 1F 八重洲北口外，東京ギフトパレット 就在北口出來的位置，大丸東京店 在它正對面。"},
+ {id:"s2b",t:"10:40",lbl:"2B",name:"福砂屋 大丸東京店",copy:"福砂屋 大丸東京店",floor:"1F",gate:"out",hours:"10:00–20:00",
+  tip:"大丸東京店 1F，就在 PISTA & TOKYO 正對面。",
+  z:{side:"Y",level:"1F",gate:"out"},how:"從 東京ギフトパレット 走到正對面的 大丸東京店 1F，找「福砂屋」的 カステラ 櫃位。"},
+ {id:"s3",t:"10:55",lbl:"3",name:"立食い寿司 根室花まる 東京ミッドタウン八重洲店",copy:"立食い寿司 根室花まる 東京ミッドタウン八重洲店",floor:"B1F",gate:"out",hours:"10:00–21:00",
+  tip:"東京ミッドタウン八重洲 B1F，從 ヤエチカ 地下直通。11 點前入座避開中午排隊；桌上寫 ご注文票 點餐。",
+  z:{side:"Y",level:"B1",gate:"out"},how:"下到 B1F 走 ヤエチカ（八重洲地下街）往 東京ミッドタウン八重洲 方向，地下直通，不用上地面。"},
+ {id:"s4",t:"11:45",lbl:"4",name:"ちいかわらんど TOKYO Station",copy:"ちいかわらんど TOKYO Station",floor:"B1F",gate:"out",hours:"10:00–20:30（自由入場）",
+  tip:"東京駅一番街 B1F 東京キャラクターストリート C21。",
+  z:{side:"Y",level:"B1",gate:"out"},how:"在 B1F 東京駅一番街 找「東京キャラクターストリート」，ちいかわらんど 是 C21。"},
+ {id:"s5",t:"12:15",lbl:"5",name:"Calbee+（カルビープラス）東京駅店",copy:"カルビープラス 東京駅店",floor:"B1F",gate:"out",hours:"09:00–21:00",
+  tip:"東京駅一番街 B1F 東京おかしランド，八重洲地下中央改札正對面。買 東京ムーンポテト シーソルト＆バター味 6 袋入 ¥1,188 含稅。",
+  z:{side:"Y",level:"B1",gate:"out"},how:"在 B1F 面對 八重洲地下中央改札，Calbee+ 就在改札正對面的 東京おかしランド。"},
+ {id:"s6",t:"14:00",lbl:"6",name:"菓匠三全 グランスタ東京店",copy:"菓匠三全 グランスタ東京店",floor:"1F",gate:"in",hours:"08:00–22:00",
+  tip:"⚠ 13:50 先到 B1F 置物櫃取行李，再進 JR 剪票口。GRANSTA TOKYO 中央通路。買白色限定 萩の調 煌。",
+  warn:true,z:{side:"X",level:"1F",gate:"in"},how:"進 JR 改札後到 1F GRANSTA TOKYO 中央通路，找「菓匠三全」。行李要在進改札前先取好。"},
+ {id:"s7",t:"14:10",lbl:"7",name:"Captain Sweets Burger 東京駅南通路店",copy:"Captain Sweets Burger 東京駅南通路店",floor:"1F",gate:"in",hours:"07:00–22:00",
+  tip:"JR 剪票口內 1F GRANSTA TOKYO 南通路。",
+  z:{side:"X",level:"1F",gate:"in"},how:"同在改札內，從 中央通路 往 南通路 走。"},
+ {id:"s8",t:"14:25",lbl:"8",name:"東北新幹線 改札口（14:44 はやぶさ29号）",copy:"東北新幹線 改札口",floor:"改札內",gate:"in",hours:"14:44 發車，約 16:15 抵達仙台",
+  tip:"往仙台。14:44 はやぶさ29号，提早到月台。",
+  z:{side:"X",level:null,gate:"in"},how:"跟著「新幹線／Shinkansen」指標走到 東北新幹線 乘換口，再看電子看板找 はやぶさ29号 月台。"}
+];
+var ALTS=[
+ {n:"KITTEガーデン",copy:"KITTE 丸の内",d:"KITTE 丸の内 6F 屋上庭園，週六 11:00–22:00，免費看紅磚站體。在丸之內側，在丸之內側 丸の内南口 前方，要先走北／南自由通路過去。"},
+ {n:"PRESS BUTTER SAND グランスタ東京 銀の鈴店",copy:"PRESS BUTTER SAND グランスタ東京 銀の鈴店",d:"JR 剪票口內 B1F 銀の鈴エリア，週六 08:00–22:00（官網標示為期間限定店）；或 大丸東京店 B1F 10:00–20:00。"},
+ {n:"東京キャラクターストリート＆東京おかしランド",copy:"東京キャラクターストリート",d:"東京駅一番街 B1F 同層順逛，不用換邊。"}
+];
+
+/* ---------- 地標資料庫（官方日文／英文名） ---------- */
+// s: Y八重洲 M丸之內 P連通兩側的通路 X剪票口內
+var LM=[
+ {n:"八重洲地下中央口",s:"Y",l:"B1",g:"out",c:"改札",k:"yaesu b1 chuo 地下 改札 銀の鈴",note:"B1F 八重洲側主要剪票口，銀の鈴 與 Calbee+ 在附近"},
+ {n:"銀の鈴（銀の鈴広場）",s:"Y",l:"B1",g:"out",c:"地標",k:"ginnosuzu 銀鈴 待ち合わせ",note:"B1F 剪票口外的集合地標，靠近八重洲地下中央口"},
+ {n:"東京駅一番街 コインロッカー",s:"Y",l:"B1",g:"out",c:"置物",k:"locker 置物櫃 寄物",note:"八重洲 B1F 置物櫃區"},
+ {n:"東京キャラクターストリート",s:"Y",l:"B1",g:"out",c:"商店街",k:"character street キャラ 角色",note:"東京駅一番街 B1F，Pokémon、ちいかわ 等"},
+ {n:"東京おかしランド",s:"Y",l:"B1",g:"out",c:"商店街",k:"okashi 零食 calbee 卡樂比",note:"東京駅一番街 B1F 零食區"},
+ {n:"東京ラーメンストリート",s:"Y",l:"B1",g:"out",c:"商店街",k:"ramen 拉麵",note:"東京駅一番街 B1F 拉麵街"},
+ {n:"ちいかわらんど TOKYO Station",s:"Y",l:"B1",g:"out",c:"店",k:"chiikawa 吉伊卡哇",note:"東京キャラクターストリート C21"},
+ {n:"ポケモンストア 東京駅店",s:"Y",l:"B1",g:"out",c:"店",k:"pokemon 寶可夢",note:"東京キャラクターストリート 內"},
+ {n:"どんぐり共和国 東京駅店",s:"Y",l:"B1",g:"out",c:"店",k:"donguri totoro 龍貓 吉卜力",note:"東京キャラクターストリート 內"},
+ {n:"Calbee+（カルビープラス）東京駅店",s:"Y",l:"B1",g:"out",c:"店",k:"calbee 卡樂比 馬鈴薯",note:"東京おかしランド，八重洲地下中央改札正對面"},
+ {n:"ヤエチカ（八重洲地下街）",s:"Y",l:"B1",g:"out",c:"地下街",k:"yaechika 地下街",note:"B1F 地下街，直通 東京ミッドタウン八重洲"},
+ {n:"東京ミッドタウン八重洲",s:"Y",l:"B1",g:"out",c:"大樓",k:"midtown 中城",note:"B1F 與 ヤエチカ 直通"},
+ {n:"立食い寿司 根室花まる 東京ミッドタウン八重洲店",s:"Y",l:"B1",g:"out",c:"店",k:"hanamaru 壽司 花丸",note:"東京ミッドタウン八重洲 B1F"},
+ {n:"大丸東京店 B1F",s:"Y",l:"B1",g:"out",c:"百貨",k:"daimaru 大丸 地下 食品",note:"大丸東京店 地下食品樓層"},
+ {n:"八重洲北口",s:"Y",l:"1F",g:"out",c:"改札",k:"yaesu kita north 北口",note:"1F 八重洲側北邊剪票口，大丸、東京ギフトパレット 在這側"},
+ {n:"八重洲中央口",s:"Y",l:"1F",g:"out",c:"改札",k:"yaesu chuo central 中央口",note:"1F 八重洲側中央剪票口，有大階梯下 B1F"},
+ {n:"八重洲南口",s:"Y",l:"1F",g:"out",c:"改札",k:"yaesu minami south 南口",note:"1F 八重洲側南邊剪票口，東京駅お荷物サービスカウンター 在附近"},
+ {n:"新幹線日本橋口",s:"Y",l:"1F",g:"out",c:"改札",k:"nihonbashi shinkansen 日本橋",note:"八重洲側北端的新幹線出入口"},
+ {n:"大丸東京店",s:"Y",l:"1F",g:"out",c:"百貨",k:"daimaru 大丸",note:"1F 連通八重洲北口"},
+ {n:"東京ギフトパレット",s:"Y",l:"1F",g:"out",c:"商店街",k:"gift palette 伴手禮",note:"1F 八重洲北口外伴手禮區"},
+ {n:"PISTA & TOKYO 東京ギフトパレット店",s:"Y",l:"1F",g:"out",c:"店",k:"pista 開心果",note:"東京ギフトパレット 內"},
+ {n:"福砂屋 大丸東京店",s:"Y",l:"1F",g:"out",c:"店",k:"fukusaya castella 長崎蛋糕",note:"大丸東京店 1F"},
+ {n:"東京駅お荷物サービスカウンター",s:"Y",l:"1F",g:"out",c:"置物",k:"luggage counter 行李 寄放",note:"1F 八重洲南口外，09:30–20:00"},
+ {n:"グラントウキョウ ノースタワー",s:"Y",l:"1F",g:"out",c:"大樓",k:"gran tokyo north tower",note:"八重洲側北邊大樓，連大丸東京店"},
+ {n:"グラントウキョウ サウスタワー",s:"Y",l:"1F",g:"out",c:"大樓",k:"gran tokyo south tower",note:"八重洲側南邊大樓"},
+ {n:"GRANSTA TOKYO 中央通路",s:"X",l:"1F",g:"in",c:"改札內",k:"gransta central 中央 菓匠三全 萩の調",note:"JR 剪票口內 1F 主通道，菓匠三全 在這"},
+ {n:"GRANSTA TOKYO 南通路",s:"X",l:"1F",g:"in",c:"改札內",k:"gransta south 南 captain sweets burger",note:"JR 剪票口內 1F 南邊，Captain Sweets Burger 在這"},
+ {n:"GRANSTA TOKYO 北通路",s:"X",l:"1F",g:"in",c:"改札內",k:"gransta north 北",note:"JR 剪票口內 1F 北邊"},
+ {n:"菓匠三全 グランスタ東京店",s:"X",l:"1F",g:"in",c:"店",k:"sanzen 萩の調 萩之調",note:"GRANSTA TOKYO 中央通路"},
+ {n:"Captain Sweets Burger 東京駅南通路店",s:"X",l:"1F",g:"in",c:"店",k:"captain sweets burger 漢堡",note:"GRANSTA TOKYO 南通路"},
+ {n:"PRESS BUTTER SAND グランスタ東京 銀の鈴店",s:"X",l:"B1",g:"in",c:"店",k:"press butter sand 奶油夾心餅乾",note:"JR 剪票口內 B1F 銀の鈴エリア（期間限定店）"},
+ {n:"東北新幹線 改札口",s:"X",l:null,g:"in",c:"改札內",k:"shinkansen tohoku 新幹線 乗換口 hayabusa",note:"JR 剪票口內，跟著「新幹線」指標"},
+ {n:"北自由通路",s:"P",l:"1F",g:"out",c:"通路",k:"kita jiyu 自由通路 north passage",note:"1F 剪票口外，連接 八重洲北口 ⇄ 丸の内北口"},
+ {n:"南自由通路",s:"P",l:"1F",g:"out",c:"通路",k:"minami jiyu 自由通路 south passage",note:"1F 剪票口外，連接 八重洲南口 ⇄ 丸の内南口"},
+ {n:"北地下自由通路",s:"P",l:"B1",g:"out",c:"通路",k:"kita chika jiyu 地下 自由通路",note:"B1F 剪票口外，連接 大丸東京店 ⇄ 丸の内地下北口"},
+ {n:"丸の内北口",s:"M",l:"1F",g:"out",c:"改札",k:"marunouchi kita north 丸之內 北口",note:"1F 丸之內側北邊剪票口，近 新丸の内ビルディング"},
+ {n:"丸の内中央口",s:"M",l:"1F",g:"out",c:"改札",k:"marunouchi chuo 中央口 皇居 紅磚",note:"1F 丸之內紅磚站體正面，正對 行幸通り"},
+ {n:"丸の内南口",s:"M",l:"1F",g:"out",c:"改札",k:"marunouchi minami south 南口",note:"1F 丸之內側南邊剪票口，近 丸の内ビルディング"},
+ {n:"丸の内地下南口",s:"M",l:"B1",g:"out",c:"改札",k:"marunouchi chika minami 地下 南口",note:"B1F 丸之內側剪票口，動輪の広場 在外面"},
+ {n:"動輪の広場",s:"M",l:"B1",g:"out",c:"地標",k:"dorin 動輪 SL",note:"B1F 丸の内地下南口 改札外，蒸汽機車動輪紀念物"},
+ {n:"行幸通り",s:"M",l:"1F",g:"out",c:"地標",k:"gyoko dori 皇居 大道",note:"丸の内中央口正面往皇居的大路"},
+ {n:"KITTE 丸の内",s:"M",l:"1F",g:"out",c:"大樓",k:"kitte 郵局",note:"丸之內側，在 丸の内南口 前方，6F 是 KITTEガーデン"},
+ {n:"KITTEガーデン",s:"M",l:"6F",g:"out",c:"景點",k:"kitte garden 屋上庭園",note:"KITTE 丸の内 6F 屋上庭園"},
+ {n:"丸の内オアゾ",s:"M",l:"1F",g:"out",c:"大樓",k:"oazo OAZO",note:"丸之內側北邊大樓，丸の内北口 一帶"},
+ {n:"新丸の内ビルディング",s:"M",l:"1F",g:"out",c:"大樓",k:"shin marubiru 新丸大樓",note:"丸之內側，近 丸の内北口，北自由通路 丸之內側出口附近"},
+ {n:"丸の内ビルディング",s:"M",l:"1F",g:"out",c:"大樓",k:"marubiru 丸大樓",note:"丸之內側大樓，丸の内南口 前方"}
+];
+var SIDE={Y:"八重洲側（東）",M:"丸之內側（西）",P:"自由通路（連接八重洲⇄丸之內）",X:"JR 剪票口內（兩側相通）"};
+var LVL=function(l){return l?(l==="B1"?"B1F":l):"樓層請看指標"};
+
+/* ---------- 時間 ---------- */
+var offset=LS.get("tsn_offset",0); var previewKey=LS.get("tsn_pv","live");
+var DATE="2026-12-12";
+function jstMs(hm){return Date.parse(DATE+"T"+hm+":00+09:00")}
+function nowMs(){return Date.now()+offset}
+function jstParts(ms){var f=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Tokyo",hour:"2-digit",minute:"2-digit",hour12:false}).formatToParts(new Date(ms));var o={};f.forEach(function(p){o[p.type]=p.value});return o}
+function hhmm(ms){var p=jstParts(ms);return (p.hour==="24"?"00":p.hour)+":"+p.minute}
+function fmt(min){var a=Math.abs(min),h=Math.floor(a/60),m=a%60;return h>0?h+" 小時 "+(m<10?"0":"")+m+" 分":m+" 分"}
+function setPill(el,target,warnAmber,warnRed,label){
+ var min=Math.floor((target-nowMs())/60000);var b=el.querySelector("b");el.className="pill";
+ if(min<0){b.textContent="已過 "+fmt(min);el.classList.add("gray")}
+ else{b.textContent="剩 "+fmt(min);if(min<warnRed)el.classList.add("red");else if(min<warnAmber)el.classList.add("amber")}
+}
+function tick(){
+ $("#clock").innerHTML=hhmm(nowMs())+"<small>JST"+(offset?" 預覽":"")+"</small>";
+ setPill($("#p1"),jstMs("13:50"),30,10);
+ setPill($("#p2"),jstMs("14:44"),60,30);
+ renderNext();
+}
+var PV=[["live","即時"],["10:20","10:20"],["11:00","11:00"],["12:40","12:40"],["13:50","13:50"]];
+function buildPV(){
+ var box=$("#previews");box.querySelectorAll(".pv").forEach(function(x){x.remove()});
+ PV.forEach(function(p){var b=document.createElement("button");b.className="pv"+(previewKey===p[0]?" on":"");b.textContent=p[1];
+  b.onclick=function(){previewKey=p[0];offset=p[0]==="live"?0:jstMs(p[0])-Date.now();LS.set("tsn_offset",offset);LS.set("tsn_pv",previewKey);buildPV();tick()};box.appendChild(b)});
+}
+
+/* ---------- 複製 ---------- */
+function copyText(txt,btn){
+ var done=function(){if(btn){var o=btn.dataset.o||btn.textContent;btn.dataset.o=o;btn.textContent="已複製 ✓";btn.classList.add("done");setTimeout(function(){btn.textContent=o;btn.classList.remove("done")},1400)}};
+ var fb=function(){var t=document.createElement("textarea");t.value=txt;t.style.position="fixed";t.style.opacity="0";document.body.appendChild(t);t.focus();t.select();t.setSelectionRange(0,99999);try{document.execCommand("copy")}catch(e){}t.remove();done()};
+ if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(done,fb)}else fb();
+}
+document.addEventListener("click",function(e){var b=e.target.closest("[data-copy]");if(b){e.preventDefault();copyText(b.getAttribute("data-copy"),b)}});
+
+/* ---------- 路線與進度 ---------- */
+var done=LS.get("tsn_done",{});
+function curIdx(){for(var i=0;i<STOPS.length;i++)if(!done[STOPS[i].id])return i;return -1}
+function renderNext(){
+ var i=curIdx(),c=$("#nextCard"),mt=$("#miniT"),mc=$("#miniC");
+ if(i<0){c.innerHTML="<h3>🎉 全部完成</h3><div class='tip'>祝你一路順風，仙台見！</div>";mt.textContent="全部完成 🎉";mc.style.display="none";return}
+ var s=STOPS[i];mc.style.display="";
+ var diff=Math.round((nowMs()-jstMs(s.t))/60000);
+ var dtxt=diff>5?"（比預定晚 "+fmt(diff)+"）":diff<-5?"（還有 "+fmt(-diff)+"）":"（剛好）";
+ mt.innerHTML="<em>下一步 "+esc(s.t)+"</em>"+esc(s.name);mc.setAttribute("data-copy",s.copy);mc.textContent="複製店名";mc.dataset.o="複製店名";
+ c.innerHTML="<h3>👉 下一步　預定 "+esc(s.t)+" "+dtxt+"</h3><div class='nm'>"+esc(s.lbl)+". "+esc(s.name)+"</div>"+
+  "<div class='tags'><span class='tag'>"+esc(s.floor)+"</span><span class='tag "+s.gate+"'>剪票口"+(s.gate==="out"?"外":"內")+"</span><span class='tag'>🕒 "+esc(s.hours)+"</span></div>"+
+  "<div class='tip"+(s.warn?" warn":"")+"'>"+esc(s.tip)+"</div>"+
+  "<div style='display:flex;gap:6px;margin-top:8px;flex-wrap:wrap'><button class='cbtn' data-copy=\""+esc(s.copy)+"\">複製下一站日文店名</button>"+
+  "<button class='cbtn ghost' id='goLost'>我迷路了 →</button><button class='cbtn ghost' id='markDone'>完成這站 ✓</button></div>";
+ $("#goLost").onclick=function(){setTab("lost");$("#dest").value=s.id;renderGuide()};
+ $("#markDone").onclick=function(){done[s.id]=true;LS.set("tsn_done",done);renderStops();renderNext();syncDest()};
+}
+function renderStops(){
+ var ci=curIdx();
+ $("#stops").innerHTML=STOPS.map(function(s,i){
+  return "<div class='stop"+(done[s.id]?" done":"")+(i===ci?" cur":"")+"'><input type='checkbox' data-id='"+s.id+"'"+(done[s.id]?" checked":"")+"><div class='b'>"+
+  "<div class='tm'>"+esc(s.t)+"　"+esc(s.floor)+"・剪票口"+(s.gate==="out"?"外":"內")+"　"+esc(s.hours)+"</div><div class='n'>"+esc(s.lbl)+". "+esc(s.name)+"</div><div class='d'>"+esc(s.tip)+"</div>"+
+  "<div class='acts'><button class='cbtn ghost' data-copy=\""+esc(s.copy)+"\">複製店名</button></div></div></div>";
+ }).join("");
+ $("#stops").querySelectorAll("input").forEach(function(x){x.onchange=function(){if(x.checked)done[x.dataset.id]=true;else delete done[x.dataset.id];LS.set("tsn_done",done);renderStops();renderNext();syncDest()}});
+}
+$("#resetBtn").onclick=function(){if(confirm("清除所有勾選？")){done={};LS.set("tsn_done",done);renderStops();renderNext();syncDest()}};
+$("#alts").innerHTML=ALTS.map(function(a){return "<div class='alt'><div style='font-weight:600;font-size:14px'>"+esc(a.n)+"</div><div class='tip'>"+esc(a.d)+"</div><div style='margin-top:5px'><button class='cbtn ghost' data-copy=\""+esc(a.copy)+"\" style='font-size:12px;padding:5px 8px'>複製店名</button></div></div>"}).join("");
+["lkNo","lkGate"].forEach(function(id){var el=$("#"+id);el.value=LS.get("tsn_"+id,"");el.oninput=function(){LS.set("tsn_"+id,el.value)}});
+
+/* ---------- 迷路定位 ---------- */
+var chipDefs=[["all","全部"],["yb1","八重洲 B1F"],["y1f","八重洲 1F"],["in","JR 剪票口內"],["m","丸之內側"]];
+var chip=LS.get("tsn_chip","all"),sel=LS.get("tsn_sel",null);
+function matchChip(x){return chip==="all"||(chip==="yb1"&&x.s==="Y"&&x.l==="B1")||(chip==="y1f"&&x.s==="Y"&&x.l==="1F")||(chip==="in"&&x.g==="in")||(chip==="m"&&x.s==="M")||(chip==="m"&&x.s==="P")}
+function renderChips(){$("#chips").innerHTML=chipDefs.map(function(c){return "<button class='chip"+(chip===c[0]?" on":"")+"' data-c='"+c[0]+"'>"+c[1]+"</button>"}).join("");
+ $("#chips").querySelectorAll(".chip").forEach(function(b){b.onclick=function(){chip=b.dataset.c;LS.set("tsn_chip",chip);renderChips();renderRes()}})}
+function norm(s){return s.toLowerCase().replace(/[\s　・＆&（）()＋+]/g,"")}
+function renderRes(){
+ var q=norm($("#q").value||"");
+ var list=LM.map(function(x,i){return{x:x,i:i}}).filter(function(o){return matchChip(o.x)&&(!q||norm(o.x.n+" "+o.x.k+" "+o.x.note).indexOf(q)>=0)});
+ $("#res").innerHTML=list.length?list.map(function(o){var x=o.x;return "<button class='it"+(sel===x.n?" sel":"")+"' data-i='"+o.i+"'><div class='a'>"+esc(x.n)+"</div><div class='c'>"+SIDE[x.s].split("（")[0]+"・"+LVL(x.l)+"・"+(x.g==="in"?"剪票口內":"剪票口外")+"　"+esc(x.note)+"</div></button>"}).join(""):"<div class='small' style='padding:10px'>找不到。換個關鍵字，或改選上方分類。</div>";
+ $("#res").querySelectorAll(".it").forEach(function(b){b.onclick=function(){sel=LM[+b.dataset.i].n;LS.set("tsn_sel",sel);renderRes();renderGuide();var g=$("#guide");if(g.scrollIntoView)g.scrollIntoView({behavior:"smooth",block:"start"})}});
+}
+function fillDest(){$("#dest").innerHTML=STOPS.map(function(s){return "<option value='"+s.id+"'>"+esc(s.lbl)+". "+esc(s.name)+"</option>"}).join("")}
+function syncDest(){var i=curIdx();if(i>=0)$("#dest").value=STOPS[i].id;renderGuide()}
+$("#dest").onchange=renderGuide;
+$("#q").oninput=renderRes;
+
+function route(from,s){
+ var to=s.z,steps=[],alerts=[],lvl=from.l,side=from.s,gate=from.g;
+ var exitGate=to.level==="B1"?"八重洲地下中央口":(/PISTA|福砂屋/.test(s.name)?"八重洲北口":"八重洲中央口");
+ if(s.id==="s6")alerts.push("你還沒進改札時：先回 B1F 置物櫃取行李，再進 JR 剪票口。");
+ if(gate==="in"&&to.gate==="out"){
+  steps.push("你在 JR 剪票口內、目的地在剪票口外：先走到 <b>"+exitGate+"</b> 出改札（剪票口內可直接橫穿到八重洲側）。");
+  alerts.push("出改札前確認：新幹線車票若已刷進站，出去等於下車、票可能失效，先問站員。");
+  side="Y";lvl=to.level==="B1"?"B1":"1F";gate="out";
+ } else if(gate==="out"&&to.gate==="in"){
+  if(side==="M"){steps.push("從丸之內側 <b>丸の内中央口／北口／南口</b> 其中一個進 JR 改札，改札內可直接橫穿到八重洲側。")}
+  else{steps.push("先確認買完、吃完、取完行李，再從八重洲側改札（<b>八重洲中央口</b>最大最好找）進 JR 剪票口。建議只進一次。")}
+  if(side==="Y"&&lvl==="B1")steps.push("在 B1F 也可從 <b>八重洲地下中央口</b> 直接進，不用上樓。");
+  steps.push("進去後跟著 <b>GRANSTA TOKYO</b> 指標走。");
+  side="X";gate="in";lvl="1F";
+ } else if(gate==="out"&&to.gate==="out"){
+  if(side==="M"){
+   alerts.push("反邊了！你在丸之內側，目的地在八重洲側。");
+   if(from.l==="B1"){steps.push("走 <b>北地下自由通路</b>（B1F，丸の内地下北口 ⇄ 大丸東京店 方向）不用進剪票口，直接到八重洲側。");lvl="B1"}
+   else{steps.push("走 <b>北自由通路</b>（1F，丸の内北口 ⇄ 八重洲北口，不用進剪票口）；也可走 <b>南自由通路</b>（丸の内南口 ⇄ 八重洲南口）回八重洲側。");lvl="1F"}
+   side="Y";
+  } else if(side==="P"){steps.push("你在連接兩側的自由通路上，往 <b>八重洲</b> 方向走（避開「丸の内」指標）。");side="Y"}
+ }
+ if(side==="Y"&&gate==="out"&&to.gate==="out"&&to.level&&lvl&&lvl!==to.level&&lvl!=="6F"){
+  steps.push(to.level==="B1"?"往下一層到 <b>B1F</b>：八重洲中央口附近有大階梯，也有手扶梯／電梯。":"往上一層到 <b>1F</b>：看 出口／Exit 或 八重洲各口 指標上樓。");
+ }
+ if(from.l==="6F")steps.unshift("先搭電梯下到 KITTE 丸の内 1F，再往丸之內北口方向。");
+ if(gate==="in"&&to.gate==="in"&&from.l&&to.level&&from.l!==to.level)steps.push("樓層不同：改札內跟著指標走手扶梯／電梯到 <b>"+LVL(to.level)+"</b>。");
+ if(!steps.length)steps.push("你和目的地同側、同層、同剪票口狀態，直接看指標找就好。");
+ steps.push(s.how);
+ return{steps:steps,alerts:alerts};
+}
+function renderGuide(){
+ var g=$("#guide");var from=LM.filter(function(x){return x.n===sel})[0];
+ if(!from){g.innerHTML="<div class='small' style='padding:0 4px 8px'>先在上面搜尋並點選你現在看到的最近店名／改札口。</div>";return}
+ var s=STOPS.filter(function(x){return x.id===$("#dest").value})[0]||STOPS[0];
+ var r=route(from,s);
+ g.innerHTML="<div class='out-box'><h4 style='margin-top:0'>① 你現在的位置</h4><div class='tip'><b>"+esc(from.n)+"</b><br>"+SIDE[from.s]+"・"+LVL(from.l)+"・"+(from.g==="in"?"JR 剪票口內":"剪票口外")+"</div>"+
+  "<h4>② 怎麼走到「"+esc(s.name)+"」</h4>"+r.alerts.map(function(a){return "<div class='alert'>"+esc(a)+"</div>"}).join("")+"<ol>"+r.steps.map(function(t){return "<li>"+t+"</li>"}).join("")+"</ol>"+
+  "<h4>③ 複製貼進下方官方地圖算路線</h4><div class='two'><button class='cbtn' style='flex:1' data-copy=\""+esc(from.n)+"\">複製出發地</button><button class='cbtn' style='flex:1' data-copy=\""+esc(s.copy)+"\">複製目的地</button></div>"+
+  "<div class='two' style='margin-top:6px'><button class='cbtn ghost' style='flex:1' id='showMap'>切到上下各半看地圖</button></div>"+
+  "<div class='small' style='margin-top:6px'>出發地："+esc(from.n)+"<br>目的地："+esc(s.copy)+"</div></div>";
+ $("#showMap").onclick=function(){setMode("half")};
+}
+
+/* ---------- GPS ---------- */
+$("#gpsBtn").onclick=function(){
+ var o=$("#gpsOut");
+ if(!navigator.geolocation){o.textContent="這個瀏覽器不支援定位。";return}
+ o.textContent="定位中…（請允許位置權限）";
+ navigator.geolocation.getCurrentPosition(function(p){
+  var la=p.coords.latitude,ln=p.coords.longitude,ac=Math.round(p.coords.accuracy);
+  var near=la>35.675&&la<35.688&&ln>139.760&&ln<139.775;var t;
+  if(!near)t="座標 "+la.toFixed(5)+", "+ln.toFixed(5)+"，看起來不在東京車站附近。";
+  else if(ln>139.7671)t="大致在<b>八重洲側（東）</b>（經度 "+ln.toFixed(5)+" ＞ 139.7671）。";
+  else t="大致在<b>丸之內側（西）</b>（經度 "+ln.toFixed(5)+" ＜ 139.7671）。若要去八重洲側店家，請走北自由通路／南自由通路。";
+  t+="<br>精準度約 ±"+ac+" m。"+(ac>50?"<b>誤差偏大，可能在室內或地下，請以地標選單為準。</b>":"")+"<br><span class='small'>地下 B1F 請用上方地標選單，GPS 在地下會飄移、也分不出樓層。</span>";
+  o.innerHTML=t;
+ },function(e){o.textContent="定位失敗："+(e.code===1?"沒有允許位置權限（設定 > Safari > 位置）":"訊號不佳，請到戶外或靠窗再試")},{enableHighAccuracy:true,timeout:15000,maximumAge:10000});
+};
+
+/* ---------- 版面與分頁 ---------- */
+function setMode(m){var a=$("#app");a.className=m;LS.set("tsn_mode",m);document.querySelectorAll(".mbtn").forEach(function(b){b.classList.toggle("on",b.dataset.mode===m)})}
+document.querySelectorAll(".mbtn").forEach(function(b){b.onclick=function(){setMode(b.dataset.mode)}});
+function setTab(t){LS.set("tsn_tab",t);document.querySelectorAll("#tabs button").forEach(function(b){b.classList.toggle("on",b.dataset.tab===t)});document.querySelectorAll(".pane").forEach(function(p){p.classList.toggle("on",p.id==="pane-"+t)});if(t==="lost"&&$("#app").classList.contains("compact"))setMode("half")}
+document.querySelectorAll("#tabs button").forEach(function(b){b.onclick=function(){setTab(b.dataset.tab)}});
+$("#reload").onclick=function(){var f=$("#map");f.src=f.src};
+
+fillDest();buildPV();renderStops();renderChips();renderRes();syncDest();
+setMode(LS.get("tsn_mode","half"));setTab(LS.get("tsn_tab","route"));
+tick();setInterval(tick,15000);
+</script>
+</body>
+</html>
